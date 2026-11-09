@@ -72,13 +72,16 @@ interface run for real. This is the configuration used by the test suite and the
 | `models-full` | downloads the four models below, then exits | | | |
 | `large` (`comparsa-large`, port 8001) | `google/gemma-4-26B-A4B-it` | FP8 | `LARGE_CTX`, default 32,768 | `LARGE_GPU_UTIL`, default 0.40 |
 | `medium` (`comparsa-medium`, port 8002) | `google/gemma-4-12B-it` | FP8 | `MEDIUM_CTX`, default 32,768 | `MEDIUM_GPU_UTIL`, default 0.25 |
-| `small` (`comparsa-small`, port 8003) | `google/gemma-4-E4B-it` | FP8 | 8,192 | `SMALL_GPU_UTIL`, default 0.12 |
+| `small` (`comparsa-small`, port 8003) | `google/gemma-4-E4B-it` | FP8 | 8,192 | `SMALL_GPU_UTIL`, default 0.15 |
 | `embed` (port 8004) | `intfloat/multilingual-e5-small` | native | 512 | `EMBED_GPU_UTIL`, default 0.03 |
 | `app-full` | web interface; starts when the four servers are healthy | | | |
 
 All text models run with `--language-model-only` and up to 8 concurrent sequences. The default
 memory shares assume one GPU with about 80 GB or more *(provisional)*; on a single GPU the
-four shares must add up to less than 1.0.
+four shares must add up to less than 1.0. Each share must hold the model weights, the
+activation peak and the context cache; a server that stops with "No available memory for the
+cache blocks" needs a larger share. On the DGX Spark, 0.10 was not enough for Gemma 4 E4B in FP8
+(negative cache memory at start-up), hence 0.14 in the reference variant.
 
 ### Reference variant (evaluation study)
 
@@ -90,7 +93,7 @@ LARGE_MODEL=nvidia/Gemma-4-26B-A4B-NVFP4
 LARGE_QUANT=modelopt
 LARGE_GPU_UTIL=0.30
 MEDIUM_GPU_UTIL=0.22
-SMALL_GPU_UTIL=0.10
+SMALL_GPU_UTIL=0.14
 EMBED_GPU_UTIL=0.03
 VLLM_IMAGE=vllm/vllm-openai@sha256:e4f88a835143cd22aee2397a26ec6bb80b3a4a6fe0c882bcbc63822904766089
 ```
@@ -154,7 +157,7 @@ This route is supported but not part of the validated configurations.
 | `LARGE_CTX`, `MEDIUM_CTX` | 3 | 32768 | context length of the large and medium models |
 | `LARGE_MODEL` | 3 | `google/gemma-4-26B-A4B-it` | repository of the large model |
 | `LARGE_QUANT` | 3 | `fp8` | quantization of the large model (`modelopt` for NVFP4) |
-| `LARGE_GPU_UTIL`, `MEDIUM_GPU_UTIL`, `SMALL_GPU_UTIL`, `EMBED_GPU_UTIL` | 3 | 0.40, 0.25, 0.12, 0.03 | GPU memory share per server |
+| `LARGE_GPU_UTIL`, `MEDIUM_GPU_UTIL`, `SMALL_GPU_UTIL`, `EMBED_GPU_UTIL` | 3 | 0.40, 0.25, 0.15, 0.03 | GPU memory share per server |
 | `COMPARSA_PROFILE` | without Docker | `mock` | `mock`, `lite` or `full` |
 | `COMPARSA_<ROLE>_URL`, `COMPARSA_<ROLE>_MODEL` | without Docker | see `config/comparsa.yaml` | endpoint per role (`LARGE`, `MEDIUM`, `SMALL`, `EMBED`) |
 | `COMPARSA_DATA_DIR` | all | `data` (`/data` in Docker) | database and indexes |
