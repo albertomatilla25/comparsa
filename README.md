@@ -106,6 +106,11 @@ fetches the weights of a profile into the Hugging Face cache.
 
 ![Create screen](docs/screenshots/create.png)
 
+## Using COMPARSA
+
+Step-by-step guide for lecturers (sign in, subjects and documents, creating, reviewing,
+rating, memory, data rights): [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
 ## Command line
 
 ```bash
