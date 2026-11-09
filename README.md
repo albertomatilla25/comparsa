@@ -41,9 +41,12 @@ and erasure of all stored data from the interface or the CLI.
 
 ```bash
 pip install -r requirements.txt
-COMPARSA_PROFILE=mock python -m comparsa demo      # no GPU needed
+COMPARSA_PROFILE=mock python -m comparsa ui        # web interface at http://127.0.0.1:7860, no GPU needed
+COMPARSA_PROFILE=mock python -m comparsa demo      # one co-design cycle in the terminal
 pytest -q                                          # test suite (mock profile)
 ```
+
+![Create screen](docs/screenshots/create.png)
 
 With Docker:
 

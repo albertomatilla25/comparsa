@@ -1,0 +1,45 @@
+import asyncio
+
+import pytest
+
+gr = pytest.importorskip("gradio")
+from comparsa import store, ui  # noqa: E402
+from comparsa.schemas import Material  # noqa: E402
+
+
+def _collect(agen):
+    async def run():
+        return [x async for x in agen]
+    return asyncio.run(run())
+
+
+def test_build_and_sign_in_rules():
+    assert ui.build() is not None
+    with pytest.raises(gr.Error):
+        ui.sign_in("x", True)                 # too short
+    with pytest.raises(gr.Error):
+        ui.sign_in("lecturer-1", False)       # notice not accepted
+    out = ui.sign_in("lecturer-1", True)
+    assert out[0] == "lecturer-1" and store.ensure_teacher("lecturer-1")["notice_accepted_at"]
+    ui.sign_in("lecturer-1", False)           # accepted once is enough
+
+
+def test_create_accept_feedback_cycle():
+    ui.sign_in("lecturer-2", True)
+    updates = _collect(ui.create("lecturer-2", "Database Systems", "2nd-year undergraduate",
+                                 "problem_set", "apply", "normalization", "English", 60, "", ""))
+    m = updates[-1][3]
+    assert isinstance(m, Material) and m.final
+    assert len(updates) > 3                   # streamed intermediate states
+    m, final, files, *_ = ui.accept(m, m.final + "\n\nExtra line by the teacher.")
+    assert "Extra line" in final and any(f.endswith(".docx") for f in files)
+    asyncio.run(ui.send_feedback(m, "Yes", "More worked examples", ""))
+    assert store.pending_feedback("lecturer-2", "database-systems")
+
+
+def test_erase_from_settings():
+    ui.sign_in("lecturer-3", True)
+    with pytest.raises(gr.Error):
+        ui.erase_data("lecturer-3", False)
+    ui.erase_data("lecturer-3", True)
+    assert store.export_teacher("lecturer-3")["teachers"] == []

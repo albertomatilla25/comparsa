@@ -6,7 +6,7 @@
 
 x-app: &app
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.1.0
+  image: comparsa:0.2.0
   volumes: ["comparsa-data:/data"]
   ports: ["127.0.0.1:7860:7860"]
 
@@ -29,6 +29,7 @@ services:
     network_mode: host
     ports: []
     environment: {COMPARSA_PROFILE: lite}
+    command: ["python", "-m", "comparsa", "ui", "--host", "127.0.0.1", "--port", "7860"]
     depends_on: [lite-llm, embed-lite]
 
   lite-llm:
@@ -51,6 +52,7 @@ services:
     network_mode: host
     ports: []
     environment: {COMPARSA_PROFILE: full}
+    command: ["python", "-m", "comparsa", "ui", "--host", "127.0.0.1", "--port", "7860"]
     depends_on: [large, medium, small, embed]
 
   large:

@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -157,6 +158,11 @@ async def retrieve(teacher_id: str, subject: str, query: str, top_k: int | None 
     trace["hits"] = [{k: v for k, v in h.items() if k != "text"} for h in hits]
     trace["context"] = "\n\n".join(f"[{h['filename']} §{h['position']}]\n{h['text']}" for h in hits)
     return trace
+
+
+def erase_teacher(teacher_id: str) -> None:
+    """Delete every document index of one teacher (part of the right to erasure)."""
+    shutil.rmtree(settings.get().index_dir / _slug(teacher_id), ignore_errors=True)
 
 
 def build_query(brief) -> str:

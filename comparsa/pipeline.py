@@ -105,6 +105,7 @@ async def create(form: dict, teacher_id: str, *, on_event: EventFn = None,
         parsed = {}
     m.brief = _brief({**parsed, **provided})  # the form always wins
     subject = m.brief.subject
+    store.add_subject(teacher_id, store.subject_key(subject), subject)
 
     # 2) context: subject documents + teacher memory
     emit("stage", "context")

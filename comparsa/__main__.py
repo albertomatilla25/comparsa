@@ -1,5 +1,6 @@
 """Command-line entry point.
 
+    python -m comparsa ui [--host 0.0.0.0 --port 7860]   # web interface
     python -m comparsa demo                     # one full co-design cycle (mock profile)
     python -m comparsa ingest TEACHER SUBJECT FILE...
     python -m comparsa consolidate TEACHER SUBJECT
@@ -30,13 +31,17 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="comparsa")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("demo")
+    ui = sub.add_parser("ui"); ui.add_argument("--host", default="127.0.0.1"); ui.add_argument("--port", type=int, default=7860)
     ing = sub.add_parser("ingest"); ing.add_argument("teacher"); ing.add_argument("subject"); ing.add_argument("files", nargs="+")
     con = sub.add_parser("consolidate"); con.add_argument("teacher"); con.add_argument("subject")
     exp = sub.add_parser("export"); exp.add_argument("teacher")
     era = sub.add_parser("erase"); era.add_argument("teacher")
     a = p.parse_args(argv)
 
-    if a.cmd == "demo":
+    if a.cmd == "ui":
+        from . import ui as web
+        web.launch(a.host, a.port)
+    elif a.cmd == "demo":
         asyncio.run(_demo())
     elif a.cmd == "ingest":
         store.ensure_teacher(a.teacher)
@@ -49,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         json.dump(store.export_teacher(a.teacher), sys.stdout, ensure_ascii=False, indent=2, default=str)
     elif a.cmd == "erase":
         store.erase_teacher(a.teacher)
+        rag.erase_teacher(a.teacher)
         print(f"All data of '{a.teacher}' erased.")
     return 0
 

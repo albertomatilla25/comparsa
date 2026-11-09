@@ -212,6 +212,16 @@ def pending_feedback(teacher_id: str, subject: str) -> list[dict[str, Any]]:
         return [dict(r) for r in rows]
 
 
+def pending_scopes() -> list[tuple[str, str]]:
+    """(teacher, subject) pairs with feedback that has not been consolidated yet."""
+    with connect() as con:
+        rows = con.execute(
+            "SELECT DISTINCT f.teacher_id, f.subject FROM feedback f JOIN teachers t"
+            " ON t.teacher_id = f.teacher_id WHERE f.consolidated=0 AND t.memory_enabled=1"
+        ).fetchall()
+        return [(r["teacher_id"], r["subject"]) for r in rows]
+
+
 def mark_consolidated(ids: list[int]) -> None:
     if not ids:
         return

@@ -10,4 +10,4 @@ RUN useradd -m comparsa && mkdir -p /data && chown comparsa /data
 USER comparsa
 VOLUME ["/data"]
 EXPOSE 7860
-CMD ["python", "-m", "comparsa", "demo"]
+CMD ["python", "-m", "comparsa", "ui", "--host", "0.0.0.0", "--port", "7860"]

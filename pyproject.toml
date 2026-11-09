@@ -4,12 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "comparsa"
-version = "0.1.0"
+version = "0.2.0"
 description = "COMPARSA: a co-design multi-agent platform for academic responsible shared authoring"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
-authors = [{name = "Alberto Matilla-Molina"}]
+authors = [
+  {name = "Alberto Matilla-Molina"},
+  {name = "Juan Manuel Dodero"},
+  {name = "Andrés Muñoz"},
+]
 dependencies = ["numpy>=2.0", "openai>=2.0", "pydantic>=2.10", "python-docx>=1.1", "pypdf>=5.0", "pyyaml>=6.0"]
 
 [project.optional-dependencies]

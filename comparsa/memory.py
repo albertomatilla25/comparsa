@@ -91,3 +91,11 @@ def edit(teacher_id: str, subject: str, texts: list[str]) -> list[Preference]:
 def forget(teacher_id: str, subject: str) -> None:
     subject = store.subject_key(subject)
     store.replace_preferences(teacher_id, subject, [], reason="erased")
+
+
+async def consolidate_idle() -> int:
+    """Consolidate every scope with pending feedback. Called while the system is idle."""
+    scopes = store.pending_scopes()
+    for teacher_id, subject in scopes:
+        await consolidate(teacher_id, subject)
+    return len(scopes)
