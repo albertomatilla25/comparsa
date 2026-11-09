@@ -10,6 +10,7 @@
 | 2.6 | Subject indexes record their embedding model and are re-embedded automatically when it changes (mock index used with a real model failed: 256 vs 384 dimensions) | done (v0.2.6) |
 | 2.7 | Material panel scrolls and follows the text while it is written; no output cap for generator and integrator; context length configurable (32k for large and medium in full) | done (v0.2.7) |
 | 2.8 | Small model memory share raised (0.10 left Gemma 4 E4B FP8 without cache on the DGX Spark at cold start) | done (v0.2.8) |
+| 2.9 | Aligned with the validated EthiCALL servers: mean pooling for multilingual-e5 (indexes re-embedded automatically) and the Gemma 4 reasoning parser | done (v0.2.9) |
 | 3 | Full and lite profiles validated on real models (x86 and arm64); measure VRAM and download sizes; pin model revisions; prompt tuning for non-language subjects | next |
 | 4 | Documentation, screenshots, demo video, release v1.0.0 on GitHub, Zenodo DOI | |
 | 5 | SoftwareX manuscript (code metadata table, illustrative example, impact from the CALICO study) | |

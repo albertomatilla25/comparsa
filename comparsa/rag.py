@@ -77,7 +77,9 @@ def chunk_text(text: str, size: int, overlap: int) -> list[str]:
 def embedding_model_id() -> str:
     """Identifier of the embedding model in use; vectors of different models are not comparable."""
     cfg = settings.get()
-    return "mock-hashed-256" if cfg.mock or cfg.embeddings is None else cfg.embeddings.model
+    # "@mean": vectors from mean pooling (the pooling multilingual-e5 was trained with); the
+    # suffix makes indexes built with another pooling be re-embedded
+    return "mock-hashed-256" if cfg.mock or cfg.embeddings is None else f"{cfg.embeddings.model}@mean"
 
 
 def _load_raw(d: Path) -> tuple[list[dict[str, Any]], np.ndarray, str]:

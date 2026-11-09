@@ -76,7 +76,9 @@ interface run for real. This is the configuration used by the test suite and the
 | `embed` (port 8004) | `intfloat/multilingual-e5-small` | native | 512 | `EMBED_GPU_UTIL`, default 0.03 |
 | `app-full` | web interface; starts when the four servers are healthy | | | |
 
-All text models run with `--language-model-only` and up to 8 concurrent sequences. The default
+All text models run with `--language-model-only`, `--reasoning-parser gemma4` (any reasoning
+the model emits is kept out of the material) and up to 8 concurrent sequences. The embedding
+server uses mean pooling, the pooling multilingual-e5 was trained with. The default
 memory shares assume one GPU with about 80 GB or more *(provisional)*; on a single GPU the
 four shares must add up to less than 1.0. Each share must hold the model weights, the
 activation peak and the context cache; a server that stops with "No available memory for the
