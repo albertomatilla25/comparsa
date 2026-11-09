@@ -43,3 +43,17 @@ def test_erase_from_settings():
         ui.erase_data("lecturer-3", False)
     ui.erase_data("lecturer-3", True)
     assert store.export_teacher("lecturer-3")["teachers"] == []
+
+
+def test_upload_without_subject_gives_message_not_error():
+    store.ensure_teacher("t1")
+    msg, *rest = asyncio.run(ui.add_documents("t1", "", ["README.md"]))
+    assert "press Enter" in msg
+
+
+def test_upload_reports_unreadable_file(tmp_path):
+    store.ensure_teacher("t1")
+    empty = tmp_path / "empty.md"
+    empty.write_text("   ")
+    msg, *rest = asyncio.run(ui.add_documents("t1", "Software Systems Design", [str(empty)]))
+    assert "Not added" in msg and "empty.md" in msg

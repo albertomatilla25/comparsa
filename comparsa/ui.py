@@ -255,21 +255,30 @@ def _docs_table(teacher: str, subject: str):
 
 
 async def add_documents(teacher, subject, files):
+    keep = (gr.update(),) * 5
     if not teacher:
-        raise gr.Error("Sign in first.")
+        return ("Sign in first.",) + keep
     if not (subject or "").strip():
-        raise gr.Error("Choose or type a subject.")
+        return ("Type a subject name and press Enter (or pick one), then add the documents.",) + keep
     if not files:
-        raise gr.Error("Add at least one file.")
-    added = []
+        return ("Add at least one file.",) + keep
+    added, failed = [], []
     for f in files:
         path = Path(f if isinstance(f, str) else f.name)
-        n = await rag.ingest(teacher, subject.strip(), path, filename=path.name)
-        added.append(f"{path.name} ({n} parts)")
+        try:
+            n = await rag.ingest(teacher, subject.strip(), path, filename=path.name)
+            added.append(f"{path.name} ({n} parts)")
+        except ValueError as err:  # unsupported type or no extractable text
+            hint = " If it is a scanned PDF, export it with a text layer (OCR)." if "No extractable" in str(err) else ""
+            failed.append(f"{path.name}: {err}{hint}")
+        except Exception as err:  # noqa: BLE001 - e.g. embeddings server unreachable
+            failed.append(f"{path.name}: {type(err).__name__}: {err}")
+    msg = (f"Added {', '.join(added)}." if added else "") + (
+        (" Not added - " + "; ".join(failed)) if failed else "")
     subjects = _subjects(teacher)
     table, picker = _docs_table(teacher, subject)
     pick = gr.update(choices=subjects, value=subject.strip())
-    return f"Added {', '.join(added)}.", table, picker, pick, pick, pick
+    return msg.strip(), table, picker, pick, pick, pick
 
 
 def remove_document(teacher, subject, doc_id):
@@ -374,7 +383,7 @@ def build() -> gr.Blocks:
                         with gr.Column(scale=4, min_width=300), gr.Group():
                             subject = gr.Dropdown(label="Subject", choices=_subjects(auto),
                                                   value=(_subjects(auto) or [None])[0], allow_custom_value=True,
-                                                  info="Pick one or type a new name")
+                                                  info="Pick one, or type a new name and press Enter")
                             course = gr.Dropdown(label="Course level", choices=cfg.course_levels,
                                                  value=cfg.course_levels[1])
                             mtype = gr.Dropdown(label="Material", choices=MATERIAL_TYPES, value="problem_set")
@@ -416,7 +425,8 @@ def build() -> gr.Blocks:
                     with gr.Row(elem_classes="actions"):
                         lib_subject = gr.Dropdown(label="Subject", choices=_subjects(auto),
                                                   value=(_subjects(auto) or [None])[0],
-                                                  allow_custom_value=True, scale=3)
+                                                  allow_custom_value=True, scale=3,
+                                                  info="Pick one, or type a new name and press Enter")
                         lib_upload = gr.UploadButton("Add documents", file_count="multiple",
                                                      file_types=sorted(rag.SUPPORTED), variant="primary",
                                                      scale=1)
@@ -469,32 +479,40 @@ def build() -> gr.Blocks:
 
         # ---- wiring
         enter.click(sign_in, [teacher_in, accepted],
-                    [teacher, signin, main, who, subject, lib_subject, mem_subject, mem_on])
+                    [teacher, signin, main, who, subject, lib_subject, mem_subject, mem_on],
+                    show_progress_on=[teacher_in])
         teacher_in.submit(sign_in, [teacher_in, accepted],
-                          [teacher, signin, main, who, subject, lib_subject, mem_subject, mem_on])
+                          [teacher, signin, main, who, subject, lib_subject, mem_subject, mem_on],
+                          show_progress_on=[teacher_in])
         out_btn.click(sign_out, None, [teacher, signin, main, who])
 
         go.click(create, [teacher, subject, course, mtype, bloom, topic, language, duration, constraints, notes],
-                 [status, sheet, review, current, editor, cocreate, rating])
-        revise_btn.click(revise, [current, editor, request], [status, sheet, review, current, editor, request])
-        accept_btn.click(accept, [current, editor], [current, sheet, downloads, rating, status])
+                 [status, sheet, review, current, editor, cocreate, rating], show_progress_on=[status])
+        revise_btn.click(revise, [current, editor, request], [status, sheet, review, current, editor, request],
+                         show_progress_on=[status])
+        accept_btn.click(accept, [current, editor], [current, sheet, downloads, rating, status],
+                         show_progress_on=[status])
         send.click(send_feedback, [current, liked, improvement, comment],
-                   [rating, status, liked, improvement, comment])
+                   [rating, status, liked, improvement, comment], show_progress_on=[status])
 
         lib_subject.change(_docs_table, [teacher, lib_subject], [lib_table, lib_pick])
         lib_upload.upload(add_documents, [teacher, lib_subject, lib_upload],
-                          [lib_msg, lib_table, lib_pick, subject, lib_subject, mem_subject])
-        lib_del.click(remove_document, [teacher, lib_subject, lib_pick], [lib_msg, lib_table, lib_pick])
+                          [lib_msg, lib_table, lib_pick, subject, lib_subject, mem_subject],
+                          show_progress_on=[lib_msg])
+        lib_del.click(remove_document, [teacher, lib_subject, lib_pick], [lib_msg, lib_table, lib_pick],
+                      show_progress_on=[lib_msg])
 
         mem_subject.change(load_memory, [teacher, mem_subject], [mem_text, mem_info])
         mem_save.click(save_memory, [teacher, mem_subject, mem_text], [mem_info])
-        mem_now.click(consolidate_now, [teacher, mem_subject], [mem_text, mem_info])
-        mem_forget.click(forget_subject, [teacher, mem_subject, mem_confirm], [mem_text, mem_info, mem_confirm])
+        mem_now.click(consolidate_now, [teacher, mem_subject], [mem_text, mem_info], show_progress_on=[mem_info])
+        mem_forget.click(forget_subject, [teacher, mem_subject, mem_confirm], [mem_text, mem_info, mem_confirm],
+                         show_progress_on=[mem_info])
         mem_on.input(toggle_memory, [teacher, mem_on], [mem_on_msg])
 
         exp_btn.click(export_data, [teacher], [exp_file])
         erase_btn.click(erase_data, [teacher, erase_confirm],
-                        [teacher, signin, main, who, erase_msg, erase_confirm])
+                        [teacher, signin, main, who, erase_msg, erase_confirm],
+                        show_progress_on=[erase_msg])
 
         gr.Timer(value=300).tick(idle_tick)
     return app
