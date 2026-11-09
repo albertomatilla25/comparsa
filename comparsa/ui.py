@@ -149,7 +149,15 @@ async def _stream(run, on_done_status: str):
     status, sheet = "Starting…", ""
     try:
         while True:
-            kind, payload = await queue.get()
+            if queue.empty() and task.done():
+                task.result()  # re-raises the pipeline error, if any
+                raise RuntimeError("the pipeline stopped without a result")
+            getter = asyncio.ensure_future(queue.get())
+            await asyncio.wait({getter, task}, return_when=asyncio.FIRST_COMPLETED)
+            if not getter.done():
+                getter.cancel()
+                continue  # the task finished: drain the queue or surface its error
+            kind, payload = getter.result()
             if kind == "stage":
                 status = _status(STAGES.get(payload, payload))
                 if payload == "integrator":
@@ -192,10 +200,12 @@ def sign_out():
 
 # ------------------------------------------------------------------ handlers: create
 async def create(teacher, subject, course, mtype, bloom, topic, language, duration, constraints, notes):
-    if not teacher:
-        raise gr.Error("Sign in first.")
-    if not (subject or "").strip():
-        raise gr.Error("Choose or type a subject.")
+    missing = ("Sign in first." if not teacher else
+               "Type a subject name and press Enter (or pick one)." if not (subject or "").strip() else
+               "Write the topic of the material." if not (topic or "").strip() else "")
+    if missing:
+        yield (_status(missing, done=True),) + (gr.update(),) * 6
+        return
     form = {"subject": subject.strip(), "course_level": course, "material_type": mtype,
             "bloom_level": bloom or None, "topic": topic, "language": language or "English",
             "duration_minutes": int(duration or 60), "constraints": constraints, "teacher_notes": notes}
@@ -389,7 +399,8 @@ def build() -> gr.Blocks:
                             mtype = gr.Dropdown(label="Material", choices=MATERIAL_TYPES, value="problem_set")
                             bloom = gr.Dropdown(label="Cognitive level (Bloom)", choices=BLOOM, value="",
                                                 info="Optional")
-                            topic = gr.Textbox(label="Topic", placeholder="e.g. Database normalization")
+                            topic = gr.Textbox(label="Topic", placeholder="e.g. Database normalization",
+                                               info="Required")
                             with gr.Row():
                                 language = gr.Textbox(label="Language", value="English", min_width=120)
                                 duration = gr.Number(label="Minutes", value=60, precision=0, minimum=5,

@@ -50,7 +50,7 @@ From then on the subject appears in the **Subject** lists of Create, Library and
    - **Material**: problem set, exam questions, case study, lab guide, rubric, reading guide or
      lecture outline.
    - **Cognitive level (Bloom)**: optional; leave *Not specified* if it does not apply.
-   - **Topic**, for example `Strategy pattern`.
+   - **Topic** (required), for example `Strategy pattern`.
    - **Language** of the material and **Minutes** of class time.
    - **Constraints** (optional): rules the material must follow, e.g. "no code longer than 20
      lines".
@@ -112,5 +112,7 @@ phone numbers and links are removed from ratings before they are stored.
 |---|---|
 | "Type a subject name and press Enter…" when adding documents | Type the subject in **Subject** and press **Enter** before clicking **Add documents** |
 | A file is reported as "Not added" | Check the format (PDF, .docx, .md, .txt); scanned PDFs need OCR |
+| "Write the topic of the material." | Fill in **Topic** before clicking **Create** |
+| "Something went wrong: …" while creating | A model server failed or did not answer; the message says why. Try again, or ask the administrator to check the server logs |
 | Creating takes very long the first time | Model servers may still be loading; wait and try again |
 | The material ignores your preferences | Check **Memory** for that subject and that **Learn from my ratings** is on |

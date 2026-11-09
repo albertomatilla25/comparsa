@@ -91,6 +91,8 @@ async def create(form: dict, teacher_id: str, *, on_event: EventFn = None,
     """Create a new material from the teacher's form."""
     emit = on_event or (lambda *_: None)
     t0 = time.perf_counter()
+    if not str(form.get("topic") or "").strip():
+        raise ValueError("A topic is required.")
     store.ensure_teacher(teacher_id)
     provided = {k: v for k, v in form.items() if k in Brief.model_fields and v not in (None, "")}
     m = Material(material_id=uuid.uuid4().hex[:12], teacher_id=teacher_id, brief=_brief(provided))

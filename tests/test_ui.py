@@ -57,3 +57,33 @@ def test_upload_reports_unreadable_file(tmp_path):
     empty.write_text("   ")
     msg, *rest = asyncio.run(ui.add_documents("t1", "Software Systems Design", [str(empty)]))
     assert "Not added" in msg and "empty.md" in msg
+
+
+def test_create_requires_topic():
+    async def first():
+        gen = ui.create("t1", "Software Systems Design", "2nd-year undergraduate", "problem_set",
+                        "", "  ", "English", 60, "", "")
+        out = [x async for x in gen]
+        return out
+    out = asyncio.run(first())
+    assert len(out) == 1 and "topic" in out[0][0]
+
+
+def test_pipeline_error_is_reported_not_hung(monkeypatch):
+    import gradio as gr
+    from comparsa import pipeline
+
+    async def boom(form, teacher, on_event=None):
+        on_event("stage", "intake")
+        raise ConnectionError("model server unreachable")
+
+    monkeypatch.setattr(pipeline, "create", boom)
+
+    async def run():
+        gen = ui.create("t1", "Software Systems Design", "2nd-year undergraduate", "problem_set",
+                        "", "Strategy pattern", "English", 60, "", "")
+        return [x async for x in gen]
+
+    with pytest.raises(gr.Error) as exc:
+        asyncio.run(asyncio.wait_for(run(), timeout=10))
+    assert "unreachable" in str(exc.value)
