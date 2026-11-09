@@ -68,7 +68,7 @@ services:
     profiles: ["lite"]
     depends_on: {models-lite: {condition: service_completed_successfully}}
     command: >
-      --model google/gemma-4-E4B-it --served-model-name comparsa-lite --quantization fp8
+      --model google/gemma-4-E4B-it --revision 4ecc2ba63bcac23ba4a767fc87025b1450f84c9c --served-model-name comparsa-lite --quantization fp8
       --language-model-only --max-model-len ${LITE_CTX:-16384} --max-num-seqs 4 --reasoning-parser gemma4
       --gpu-memory-utilization ${LITE_GPU_UTIL:-0.80}
       --host 0.0.0.0 --port 8001
@@ -116,7 +116,7 @@ services:
     profiles: ["full"]
     depends_on: {models-full: {condition: service_completed_successfully}}
     command: >
-      --model ${LARGE_MODEL:-google/gemma-4-26B-A4B-it} --served-model-name comparsa-large
+      --model ${LARGE_MODEL:-google/gemma-4-26B-A4B-it} --revision ${LARGE_REVISION:-4d7ae4984b7db7de8f8457170b3f1a419ee76d52} --served-model-name comparsa-large
       --quantization ${LARGE_QUANT:-fp8} --language-model-only --max-model-len ${LARGE_CTX:-32768} --reasoning-parser gemma4
       --max-num-seqs 8 --gpu-memory-utilization ${LARGE_GPU_UTIL:-0.40}
       --host 0.0.0.0 --port 8001
@@ -131,7 +131,7 @@ services:
       models-full: {condition: service_completed_successfully}
       large: {condition: service_healthy}
     command: >
-      --model google/gemma-4-12B-it --served-model-name comparsa-medium --quantization fp8
+      --model google/gemma-4-12B-it --revision 43c9d014b231474fa7212dbb48a762566c2b255d --served-model-name comparsa-medium --quantization fp8
       --language-model-only --max-model-len ${MEDIUM_CTX:-32768} --reasoning-parser gemma4 --max-num-seqs 8
       --gpu-memory-utilization ${MEDIUM_GPU_UTIL:-0.25}
       --host 0.0.0.0 --port 8002
@@ -146,7 +146,7 @@ services:
       models-full: {condition: service_completed_successfully}
       medium: {condition: service_healthy}
     command: >
-      --model google/gemma-4-E4B-it --served-model-name comparsa-small --quantization fp8
+      --model google/gemma-4-E4B-it --revision 4ecc2ba63bcac23ba4a767fc87025b1450f84c9c --served-model-name comparsa-small --quantization fp8
       --language-model-only --max-model-len 8192 --max-num-seqs 8
       --gpu-memory-utilization ${SMALL_GPU_UTIL:-0.15}
       --kv-cache-memory-bytes ${SMALL_KV_BYTES:-3221225472}

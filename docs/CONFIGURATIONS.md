@@ -92,6 +92,7 @@ GPU (DGX Spark, B-series). To reproduce that configuration, add to `.env`:
 
 ```bash
 LARGE_MODEL=nvidia/Gemma-4-26B-A4B-NVFP4
+LARGE_REVISION=main
 LARGE_QUANT=modelopt
 LARGE_GPU_UTIL=0.30
 MEDIUM_GPU_UTIL=0.22
@@ -164,7 +165,7 @@ python -m comparsa download --profile lite               # or: --profile full
 (wait until the first reports `Application startup complete` before starting the second):
 
 ```bash
-vllm serve google/gemma-4-E4B-it --served-model-name comparsa-lite --quantization fp8 \
+vllm serve google/gemma-4-E4B-it --revision 4ecc2ba63bcac23ba4a767fc87025b1450f84c9c --served-model-name comparsa-lite --quantization fp8 \
   --language-model-only --max-model-len 16384 --max-num-seqs 4 --reasoning-parser gemma4 \
   --gpu-memory-utilization 0.80 --host 127.0.0.1 --port 8001
 
@@ -181,15 +182,15 @@ COMPARSA_PROFILE=lite python -m comparsa ui
 this order, because each one sizes its cache from the memory left by the previous ones.
 
 ```bash
-vllm serve google/gemma-4-26B-A4B-it --served-model-name comparsa-large --quantization fp8 \
+vllm serve google/gemma-4-26B-A4B-it --revision 4d7ae4984b7db7de8f8457170b3f1a419ee76d52 --served-model-name comparsa-large --quantization fp8 \
   --language-model-only --max-model-len 32768 --reasoning-parser gemma4 --max-num-seqs 8 \
   --gpu-memory-utilization 0.40 --host 127.0.0.1 --port 8001
 
-vllm serve google/gemma-4-12B-it --served-model-name comparsa-medium --quantization fp8 \
+vllm serve google/gemma-4-12B-it --revision 43c9d014b231474fa7212dbb48a762566c2b255d --served-model-name comparsa-medium --quantization fp8 \
   --language-model-only --max-model-len 32768 --reasoning-parser gemma4 --max-num-seqs 8 \
   --gpu-memory-utilization 0.25 --host 127.0.0.1 --port 8002
 
-vllm serve google/gemma-4-E4B-it --served-model-name comparsa-small --quantization fp8 \
+vllm serve google/gemma-4-E4B-it --revision 4ecc2ba63bcac23ba4a767fc87025b1450f84c9c --served-model-name comparsa-small --quantization fp8 \
   --language-model-only --max-model-len 8192 --max-num-seqs 8 --gpu-memory-utilization 0.15 \
   --kv-cache-memory-bytes 3221225472 --host 127.0.0.1 --port 8003
 
@@ -264,6 +265,7 @@ re-embedded automatically the next time it is used.
 | `LITE_CTX` | 2 | 16384 | context length of the lite model |
 | `LARGE_CTX`, `MEDIUM_CTX` | 3 | 32768 | context length of the large and medium models |
 | `LARGE_MODEL` | 3 | `google/gemma-4-26B-A4B-it` | repository of the large model |
+| `LARGE_REVISION` | 3 | pinned commit of the default model | set to `main` whenever `LARGE_MODEL` is changed |
 | `LARGE_QUANT` | 3 | `fp8` | quantization of the large model (`modelopt` for NVFP4) |
 | `LARGE_GPU_UTIL`, `MEDIUM_GPU_UTIL`, `SMALL_GPU_UTIL`, `EMBED_GPU_UTIL` | 3 | 0.40, 0.25, 0.15, 0.03 | GPU memory share per server |
 | `COMPARSA_PROFILE` | without Docker | `mock` | `mock`, `lite` or `full` |
@@ -277,6 +279,5 @@ re-embedded automatically the next time it is used.
 - Confirm that the `v0.25.1` vLLM image is published for both linux/amd64 and linux/arm64.
 - Download `google/gemma-4-26B-A4B-it` from scratch and measure it (the repository exists; the FP8 path of option 3 has not been run).
 - Validate the manual routes M2 and M3 on a machine without Docker.
-- Pin model revisions (only the embedding model is pinned).
 - Confirm which model served the ethics agent in the evaluation study, and align the reference
   variant if it differs.
