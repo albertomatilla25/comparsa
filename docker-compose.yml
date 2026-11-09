@@ -188,3 +188,4 @@ services:
 volumes:
   comparsa-data:
   vllm-cache:
+  
