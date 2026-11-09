@@ -1,6 +1,7 @@
 <p align="center">
-  <img src="logo/logo.jpg" alt="Logo de Comparsa" width="200"/>
+  <img src="logo/logo.jpg" alt="Logo de Comparsa" width="600"/>
 </p>
+
 # COMPARSA
 
 **CO-design Multi-agent Platform for Academic Responsible Shared Authoring.**
