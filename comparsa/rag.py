@@ -3,7 +3,10 @@
 Each (teacher, subject) pair has its own collection under ``<data_dir>/subjects/``:
 
 * ``chunks.jsonl`` - one record per chunk (doc_id, filename, position, text, sha256)
-* ``index.npz``    - L2-normalized embedding matrix aligned with ``chunks.jsonl``
+* ``index.npz``    - L2-normalized embedding matrix aligned with ``chunks.jsonl``, plus the id of
+  the embedding model that produced it. If the configured model changes (e.g. a collection
+  built in the mock profile is used with a real model), the collection is re-embedded from the
+  stored chunk texts the next time it is used.
 
 A plain NumPy index keeps the system dependency-free and fully inspectable; collections of a
 few thousand chunks are searched in milliseconds.
@@ -71,14 +74,34 @@ def chunk_text(text: str, size: int, overlap: int) -> list[str]:
 
 
 # ------------------------------------------------------------------ collection I/O
-def _load(d: Path) -> tuple[list[dict[str, Any]], np.ndarray]:
+def embedding_model_id() -> str:
+    """Identifier of the embedding model in use; vectors of different models are not comparable."""
+    cfg = settings.get()
+    return "mock-hashed-256" if cfg.mock or cfg.embeddings is None else cfg.embeddings.model
+
+
+def _load_raw(d: Path) -> tuple[list[dict[str, Any]], np.ndarray, str]:
     chunks_path, index_path = d / "chunks.jsonl", d / "index.npz"
     if not chunks_path.exists() or not index_path.exists():
-        return [], np.zeros((0, 0), dtype=np.float32)
+        return [], np.zeros((0, 0), dtype=np.float32), ""
     records = [json.loads(line) for line in chunks_path.read_text(encoding="utf-8").splitlines() if line]
-    vectors = np.load(index_path)["vectors"]
+    data = np.load(index_path)
+    vectors = data["vectors"]
+    model = str(data["model"]) if "model" in data.files else ""
     if len(records) != vectors.shape[0]:
         raise RuntimeError(f"Corrupt collection in {d}: chunks and vectors are misaligned.")
+    return records, vectors, model
+
+
+async def _load(d: Path) -> tuple[list[dict[str, Any]], np.ndarray]:
+    """Load a collection, re-embedding it first if it was built with another embedding model."""
+    records, vectors, model = _load_raw(d)
+    current = embedding_model_id()
+    if records and model != current:
+        texts = [f"passage: {r['text']}" for r in records]
+        batches = [texts[i:i + 64] for i in range(0, len(texts), 64)]
+        vectors = _normalize([v for b in batches for v in await llm.embed(b)])
+        _save(d, records, vectors)
     return records, vectors
 
 
@@ -86,7 +109,7 @@ def _save(d: Path, records: list[dict[str, Any]], vectors: np.ndarray) -> None:
     (d / "chunks.jsonl").write_text(
         "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8"
     )
-    np.savez(d / "index.npz", vectors=vectors.astype(np.float32))
+    np.savez(d / "index.npz", vectors=vectors.astype(np.float32), model=np.array(embedding_model_id()))
 
 
 def _normalize(vectors: list[list[float]]) -> np.ndarray:
@@ -111,7 +134,7 @@ async def ingest(teacher_id: str, subject: str, path: str | Path, filename: str 
         raise ValueError(f"No extractable text in '{filename}'.")
 
     d = collection_dir(teacher_id, subject)
-    records, vectors = _load(d)
+    records, vectors = await _load(d)
     keep = [i for i, r in enumerate(records) if r["doc_id"] != doc_id]
     records = [records[i] for i in keep]
     vectors = vectors[keep] if len(keep) else np.zeros((0, 0), dtype=np.float32)
@@ -132,16 +155,19 @@ async def ingest(teacher_id: str, subject: str, path: str | Path, filename: str 
 
 def remove(teacher_id: str, subject: str, doc_id: str) -> None:
     d = collection_dir(teacher_id, subject)
-    records, vectors = _load(d)
+    records, vectors, model = _load_raw(d)
     keep = [i for i, r in enumerate(records) if r["doc_id"] != doc_id]
-    _save(d, [records[i] for i in keep], vectors[keep] if keep else np.zeros((0, 0), dtype=np.float32))
+    vectors = vectors[keep] if keep else np.zeros((0, 0), dtype=np.float32)
+    (d / "chunks.jsonl").write_text(
+        "".join(json.dumps(records[i], ensure_ascii=False) + "\n" for i in keep), encoding="utf-8")
+    np.savez(d / "index.npz", vectors=vectors.astype(np.float32), model=np.array(model))
     store.delete_document(teacher_id, _slug(subject), doc_id)
 
 
 async def retrieve(teacher_id: str, subject: str, query: str, top_k: int | None = None) -> dict[str, Any]:
     """Return the top-k chunks for ``query`` plus a trace for reproducibility."""
     top_k = int(top_k or settings.get().rag.get("top_k", 3))
-    records, vectors = _load(collection_dir(teacher_id, subject))
+    records, vectors = await _load(collection_dir(teacher_id, subject))
     trace: dict[str, Any] = {"subject": subject, "query": query, "top_k": top_k, "hits": []}
     if not records:
         trace["context"] = ""
