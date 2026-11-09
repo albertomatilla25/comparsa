@@ -1,0 +1,9 @@
+# Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Core in English: configurable backends (full/lite/mock), 7 agents, university brief (course level, optional Bloom, material types), per-subject RAG with PDF/DOCX/MD ingestion, per-teacher/per-subject memory with curator, GDPR operations, DOCX export, CLI, tests, Docker profiles, CI | done (v0.1.0) |
+| 2 | Gradio UI with custom theme (Create, Library, Memory, Settings), streaming, first-use privacy notice, idle-time consolidation | next |
+| 3 | Full and lite profiles validated on real models; prompt tuning for non-language subjects; model download script | |
+| 4 | Documentation, screenshots, demo video, release v1.0.0 on GitHub, Zenodo DOI | |
+| 5 | SoftwareX manuscript (code metadata table, illustrative example, impact from the CALICO study) | |

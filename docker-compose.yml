@@ -1,0 +1,89 @@
+# COMPARSA - choose a profile:
+#   docker compose --profile mock up      # no GPU (demo / review)
+#   docker compose --profile lite up      # one consumer GPU, one small model
+#   docker compose --profile full up      # DGX Spark-class host, three models + embeddings
+# Model weights are NOT shipped: they are downloaded to ./models (HF cache) on first run.
+
+x-app: &app
+  build: {context: ., dockerfile: docker/Dockerfile}
+  image: comparsa:0.1.0
+  volumes: ["comparsa-data:/data"]
+  ports: ["127.0.0.1:7860:7860"]
+
+x-vllm: &vllm
+  image: vllm/vllm-openai@sha256:e4f88a835143cd22aee2397a26ec6bb80b3a4a6fe0c882bcbc63822904766089  # vLLM 0.25.1
+  network_mode: host
+  ipc: host
+  volumes: ["./models:/root/.cache/huggingface"]
+  deploy: {resources: {reservations: {devices: [{driver: nvidia, count: all, capabilities: [gpu]}]}}}
+
+services:
+  app-mock:
+    <<: *app
+    profiles: ["mock"]
+    environment: {COMPARSA_PROFILE: mock}
+
+  app-lite:
+    <<: *app
+    profiles: ["lite"]
+    network_mode: host
+    ports: []
+    environment: {COMPARSA_PROFILE: lite}
+    depends_on: [lite-llm, embed-lite]
+
+  lite-llm:
+    <<: *vllm
+    profiles: ["lite"]
+    command: >
+      --model google/gemma-4-E4B-it --served-model-name comparsa-lite
+      --max-model-len 16384 --gpu-memory-utilization 0.80 --host 127.0.0.1 --port 8001
+
+  embed-lite:
+    <<: *vllm
+    profiles: ["lite"]
+    command: >
+      --model intfloat/multilingual-e5-small --served-model-name multilingual-e5-small
+      --runner pooling --max-model-len 512 --gpu-memory-utilization 0.05 --host 127.0.0.1 --port 8004
+
+  app-full:
+    <<: *app
+    profiles: ["full"]
+    network_mode: host
+    ports: []
+    environment: {COMPARSA_PROFILE: full}
+    depends_on: [large, medium, small, embed]
+
+  large:
+    <<: *vllm
+    profiles: ["full"]
+    command: >
+      --model nvidia/Gemma-4-26B-A4B-NVFP4 --served-model-name gen26b --quantization modelopt
+      --language-model-only --max-model-len 16384 --max-num-seqs 8 --gpu-memory-utilization 0.30
+      --host 127.0.0.1 --port 8001
+
+  medium:
+    <<: *vllm
+    profiles: ["full"]
+    command: >
+      --model google/gemma-4-12B-it --served-model-name ling12b --quantization fp8
+      --language-model-only --max-model-len 12288 --max-num-seqs 8 --gpu-memory-utilization 0.22
+      --host 127.0.0.1 --port 8002
+
+  small:
+    <<: *vllm
+    profiles: ["full"]
+    command: >
+      --model google/gemma-4-E4B-it --served-model-name util4b --quantization fp8
+      --language-model-only --max-model-len 8192 --max-num-seqs 8 --gpu-memory-utilization 0.10
+      --host 127.0.0.1 --port 8003
+
+  embed:
+    <<: *vllm
+    profiles: ["full"]
+    command: >
+      --model intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3
+      --served-model-name multilingual-e5-small --runner pooling --max-model-len 512
+      --gpu-memory-utilization 0.03 --host 127.0.0.1 --port 8004
+
+volumes:
+  comparsa-data:

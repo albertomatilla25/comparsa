@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+data/
+models/
+.env
+*.sqlite3
+.pytest_cache/

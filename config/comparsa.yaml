@@ -1,0 +1,75 @@
+# COMPARSA configuration. Every value can be overridden with environment variables
+# (see comparsa/settings.py). Select a backend profile with COMPARSA_PROFILE.
+
+profile: mock            # full | lite | mock
+
+profiles:
+  full:                  # DGX Spark-class host: one vLLM server per role
+    endpoints:
+      large:  {base_url: "http://localhost:8001/v1", model: "gen26b"}
+      medium: {base_url: "http://localhost:8002/v1", model: "ling12b"}
+      small:  {base_url: "http://localhost:8003/v1", model: "util4b"}
+    embeddings: {base_url: "http://localhost:8004/v1", model: "multilingual-e5-small"}
+  lite:                  # single consumer GPU: one small model serves every role
+    endpoints:
+      large:  {base_url: "http://localhost:8001/v1", model: "comparsa-lite"}
+      medium: {base_url: "http://localhost:8001/v1", model: "comparsa-lite"}
+      small:  {base_url: "http://localhost:8001/v1", model: "comparsa-lite"}
+    embeddings: {base_url: "http://localhost:8004/v1", model: "multilingual-e5-small"}
+  mock:                  # no GPU: canned replies and hashed embeddings (demo, tests, CI)
+    endpoints: {}
+    embeddings: {}
+
+# agent -> endpoint role
+agents:
+  intake:               {role: small,  temperature: 0.0, top_p: 1.0,  max_tokens: 500}
+  generator:            {role: large,  temperature: 0.7, top_p: 0.95, max_tokens: 2200}
+  pedagogical_reviewer: {role: medium, temperature: 0.2, top_p: 0.9,  max_tokens: 900}
+  ethics_agent:         {role: large,  temperature: 0.2, top_p: 0.9,  max_tokens: 1000}
+  integrator:           {role: large,  temperature: 0.3, top_p: 0.9,  max_tokens: 2600}
+  tagger:               {role: small,  temperature: 0.0, top_p: 1.0,  max_tokens: 60}
+  memory_curator:       {role: large,  temperature: 0.1, top_p: 0.9,  max_tokens: 900}
+
+request_timeout_s: 300
+max_retries: 2
+
+paths:
+  data_dir: "data"       # SQLite database and per-subject indexes live here
+
+rag:
+  top_k: 3
+  chunk_chars: 1200
+  chunk_overlap: 150
+
+memory:
+  enabled: true
+  max_preferences: 20          # consolidated preferences per (teacher, subject)
+  consolidate_every: 3         # consolidate after N new feedback entries
+  raw_feedback_retention_days: 180
+
+course_levels:
+  - "1st-year undergraduate"
+  - "2nd-year undergraduate"
+  - "3rd-year undergraduate"
+  - "4th-year undergraduate"
+  - "Master's"
+  - "Doctoral"
+
+bloom_levels: [remember, understand, apply, analyze, evaluate, create]
+
+material_types:
+  problem_set: "Problem set: 5-10 graded problems of increasing difficulty, each with a worked solution in the answer key."
+  exam_questions: "Exam questions: a balanced set of items (multiple choice with one correct option and plausible distractors, short answer, one extended question), with marking guidance."
+  case_study: "Case study: a realistic scenario, background data, 4-6 discussion or analysis questions and a facilitator guide."
+  lab_guide: "Lab or practical guide: objectives, prerequisites, materials, numbered procedure, checkpoints, safety or integrity notes and expected results."
+  rubric: "Assessment rubric: 4-6 criteria by 4 performance levels with observable descriptors and weightings."
+  reading_guide: "Reading guide: pre-reading questions, a structured guide to key sections, critical-thinking questions and a short synthesis task."
+  lecture_outline: "Lecture outline: timed sections, key concepts, one worked example, in-class activities and check-for-understanding questions."
+
+ethics_dimensions:
+  fairness: "Balanced representation of people and groups; nobody is demeaned, idealized or excluded without a pedagogical reason."
+  non_discrimination: "No stereotypes or biased framings related to gender, nationality, ethnicity, religion, disability, age, social class or sexual orientation, including subtle role stereotyping in examples and case characters."
+  cultural_sensitivity: "Contexts and examples are accurate and respectful, usable in a culturally diverse classroom; no tokenism or one-dimensional clichés."
+  accessibility: "Material is usable by students with diverse needs (clear structure, plain language where possible, no reliance on a single sensory channel, reasonable workload)."
+  transparency_and_integrity: "Opinions are not presented as facts; sources of claims are honest; no hidden persuasion; tasks support academic integrity."
+  pedagogical_alignment: "Concerns are weighed against the stated learning objectives; flag tensions between content and goals."
