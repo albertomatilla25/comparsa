@@ -16,14 +16,14 @@
 
 x-app: &app
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.9
+  image: comparsa:0.2.10
   volumes: ["comparsa-data:/data"]
   ports: ["127.0.0.1:${COMPARSA_PORT:-7860}:7860"]
   restart: unless-stopped
 
 x-downloader: &downloader
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.9
+  image: comparsa:0.2.10
   user: "0:0"                          # writes to the bind-mounted ./models
   volumes: ["./models:/models"]
   environment: &dl-env
@@ -34,7 +34,10 @@ x-downloader: &downloader
 x-vllm: &vllm
   image: ${VLLM_IMAGE:-vllm/vllm-openai:v0.25.1}
   ipc: host
-  volumes: ["./models:/root/.cache/huggingface"]
+  volumes:
+    - "./models:/root/.cache/huggingface"
+    - "vllm-cache:/root/.cache/vllm"   # compiled kernels survive container re-creation: later
+                                       # starts skip torch.compile and its memory peak
   environment:
     HF_HUB_OFFLINE: "1"                # weights come from ./models only: no network at inference
   deploy: {resources: {reservations: {devices: [{driver: nvidia, count: all, capabilities: [gpu]}]}}}
@@ -146,6 +149,7 @@ services:
       --model google/gemma-4-E4B-it --served-model-name comparsa-small --quantization fp8
       --language-model-only --max-model-len 8192 --max-num-seqs 8
       --gpu-memory-utilization ${SMALL_GPU_UTIL:-0.15}
+      --kv-cache-memory-bytes ${SMALL_KV_BYTES:-3221225472}
       --host 0.0.0.0 --port 8003
     healthcheck:
       <<: *health
@@ -183,3 +187,4 @@ services:
 
 volumes:
   comparsa-data:
+  vllm-cache:

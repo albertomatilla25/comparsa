@@ -127,7 +127,12 @@ identical to the default option 3.
 4. **Networking.** Services talk over a private Compose network; only the interface is
    published, on `127.0.0.1:${COMPARSA_PORT:-7860}`. Model servers are not reachable from
    outside the host.
-5. **Data.** Teacher data (SQLite database and subject indexes) lives in the `comparsa-data`
+5. **Compiled kernels.** vLLM compiles each model the first time it starts (`torch.compile`).
+   The result is kept in the `vllm-cache` volume, so later starts skip the compilation and its
+   memory peak. On the DGX Spark that peak, counted against the small model's share, left it
+   without context cache on the first start of every new container; its cache is therefore
+   fixed in bytes (`SMALL_KV_BYTES`, 3 GiB) rather than inferred from free memory.
+6. **Data.** Teacher data (SQLite database and subject indexes) lives in the `comparsa-data`
    volume and is independent of the option chosen. `docker compose down -v` deletes it.
 
 ## Using a model server you already run
@@ -162,6 +167,7 @@ This route is supported but not part of the validated configurations.
 | `LARGE_GPU_UTIL`, `MEDIUM_GPU_UTIL`, `SMALL_GPU_UTIL`, `EMBED_GPU_UTIL` | 3 | 0.40, 0.25, 0.15, 0.03 | GPU memory share per server |
 | `COMPARSA_PROFILE` | without Docker | `mock` | `mock`, `lite` or `full` |
 | `COMPARSA_<ROLE>_URL`, `COMPARSA_<ROLE>_MODEL` | without Docker | see `config/comparsa.yaml` | endpoint per role (`LARGE`, `MEDIUM`, `SMALL`, `EMBED`) |
+| `SMALL_KV_BYTES` | 3 | 3221225472 | context cache of the small model, in bytes |
 | `COMPARSA_DATA_DIR` | all | `data` (`/data` in Docker) | database and indexes |
 
 ## Open items (phase 3)
