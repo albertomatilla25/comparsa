@@ -135,22 +135,123 @@ identical to the default option 3.
 6. **Data.** Teacher data (SQLite database and subject indexes) lives in the `comparsa-data`
    volume and is independent of the option chosen. `docker compose down -v` deletes it.
 
-## Using a model server you already run
+## Manual installation (without Docker)
 
-Machines without an NVIDIA GPU (e.g. Apple Silicon, AMD) can run COMPARSA with any
-OpenAI-compatible server, such as Ollama or LM Studio, without Docker:
+Use this route if Docker fails on your machine, if you have no NVIDIA GPU, or if you prefer to
+control each piece. COMPARSA is a plain Python application; the model servers are ordinary
+OpenAI-compatible HTTP servers that you start yourself.
+
+### M1. The application only (mock, no GPU)
 
 ```bash
+git clone https://github.com/<org>/comparsa.git && cd comparsa
+python3 -m venv .venv && source .venv/bin/activate      # Python 3.11 or newer
 pip install -r requirements.txt
+COMPARSA_PROFILE=mock python -m comparsa ui              # http://localhost:7860
+```
+
+### M2. Real models with vLLM (NVIDIA GPU, Linux)
+
+The commands below are the ones `docker-compose.yml` runs, without the container.
+
+```bash
+pip install vllm==0.25.1                                 # same version as the Docker image
+export HF_TOKEN=<your token>                             # gated Gemma models
+python -m comparsa download --profile lite               # or: --profile full
+```
+
+**Option 2 (lite)** - one 16 GB GPU. Start each command in its own terminal, in this order
+(wait until the first reports `Application startup complete` before starting the second):
+
+```bash
+vllm serve google/gemma-4-E4B-it --served-model-name comparsa-lite --quantization fp8 \
+  --language-model-only --max-model-len 16384 --max-num-seqs 4 --reasoning-parser gemma4 \
+  --gpu-memory-utilization 0.80 --host 127.0.0.1 --port 8001
+
+vllm serve intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3 \
+  --served-model-name multilingual-e5-small --runner pooling \
+  --pooler-config '{"pooling_type":"MEAN","use_activation":true}' \
+  --max-model-len 512 --max-num-seqs 32 --gpu-memory-utilization 0.05 \
+  --host 127.0.0.1 --port 8004
+
+COMPARSA_PROFILE=lite python -m comparsa ui
+```
+
+**Option 3 (full)** - about 80 GB of GPU memory in total. Same rule: one server at a time, in
+this order, because each one sizes its cache from the memory left by the previous ones.
+
+```bash
+vllm serve google/gemma-4-26B-A4B-it --served-model-name comparsa-large --quantization fp8 \
+  --language-model-only --max-model-len 32768 --reasoning-parser gemma4 --max-num-seqs 8 \
+  --gpu-memory-utilization 0.40 --host 127.0.0.1 --port 8001
+
+vllm serve google/gemma-4-12B-it --served-model-name comparsa-medium --quantization fp8 \
+  --language-model-only --max-model-len 32768 --reasoning-parser gemma4 --max-num-seqs 8 \
+  --gpu-memory-utilization 0.25 --host 127.0.0.1 --port 8002
+
+vllm serve google/gemma-4-E4B-it --served-model-name comparsa-small --quantization fp8 \
+  --language-model-only --max-model-len 8192 --max-num-seqs 8 --gpu-memory-utilization 0.15 \
+  --kv-cache-memory-bytes 3221225472 --host 127.0.0.1 --port 8003
+
+vllm serve intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3 \
+  --served-model-name multilingual-e5-small --runner pooling \
+  --pooler-config '{"pooling_type":"MEAN","use_activation":true}' \
+  --max-model-len 512 --max-num-seqs 32 --gpu-memory-utilization 0.03 \
+  --host 127.0.0.1 --port 8004
+
+COMPARSA_PROFILE=full python -m comparsa ui
+```
+
+The default endpoints of `config/comparsa.yaml` are exactly these ports, so no further variable
+is needed. For the NVFP4 reference variant, replace the first command's model by
+`nvidia/Gemma-4-26B-A4B-NVFP4` and `--quantization fp8` by `--quantization modelopt`
+(NVIDIA Blackwell only). If a server stops with a negative cache size, lower the
+`--gpu-memory-utilization` of the servers that were started before it or raise its own.
+Check any server with `curl http://127.0.0.1:8001/health`.
+
+### M3. Any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, a cloud API)
+
+COMPARSA only needs a chat endpoint and an embeddings endpoint. In the `lite` profile all three
+chat roles may point to the same model:
+
+```bash
 export COMPARSA_PROFILE=lite
-export COMPARSA_LARGE_URL=http://localhost:11434/v1  COMPARSA_LARGE_MODEL=<model>
-export COMPARSA_MEDIUM_URL=$COMPARSA_LARGE_URL       COMPARSA_MEDIUM_MODEL=<model>
-export COMPARSA_SMALL_URL=$COMPARSA_LARGE_URL        COMPARSA_SMALL_MODEL=<model>
-export COMPARSA_EMBED_URL=<embeddings endpoint>      COMPARSA_EMBED_MODEL=<embedding model>
+export COMPARSA_LARGE_URL=http://localhost:11434/v1   COMPARSA_LARGE_MODEL=<chat model>
+export COMPARSA_MEDIUM_URL=$COMPARSA_LARGE_URL        COMPARSA_MEDIUM_MODEL=$COMPARSA_LARGE_MODEL
+export COMPARSA_SMALL_URL=$COMPARSA_LARGE_URL         COMPARSA_SMALL_MODEL=$COMPARSA_LARGE_MODEL
+export COMPARSA_EMBED_URL=http://localhost:11434/v1   COMPARSA_EMBED_MODEL=<embedding model>
 python -m comparsa ui
 ```
 
-This route is supported but not part of the validated configurations.
+**Ollama example** (Linux, macOS or Windows; no NVIDIA GPU required, slower on CPU):
+
+```bash
+ollama pull <chat model>        # a Gemma 4 E4B-class model; look up the exact tag with `ollama search gemma4`
+ollama pull bge-m3              # multilingual embeddings
+```
+
+then use those two names in `COMPARSA_LARGE_MODEL` (and MEDIUM, SMALL) and `COMPARSA_EMBED_MODEL`.
+Changing the embedding model is safe: each subject index records the model that built it and is
+re-embedded automatically the next time it is used.
+
+> **Status.** M1 is covered by the test suite. M2 repeats the validated Docker commands outside
+> the container but has not been run that way. M3 (including the Ollama example) has not been
+> validated; it is offered as a fallback, and results depend on the chat model chosen.
+
+## Troubleshooting
+
+| Symptom | Likely cause | What to do |
+|---|---|---|
+| `models-*` stops with "access denied" | Gemma licence not accepted, or `HF_TOKEN` missing or from another account | Accept the licence at huggingface.co on the page of each model, create a read token, put it in `.env`, run `docker compose --profile <p> up` again |
+| `models-*` stops with "could not be reached" | No access to huggingface.co (proxy, firewall) | Download on another machine (`python -m comparsa download`) and copy the contents of `~/.cache/huggingface` into `./models` |
+| `could not select device driver "nvidia"` | NVIDIA Container Toolkit missing | Install it and test `docker run --rm --gpus all ubuntu nvidia-smi -L`; if that fails use manual installation M2 or M3 |
+| `exec format error` / no matching platform | The vLLM image is not published for your CPU architecture | Check with `uname -m`; use M2 (pip) or M3 |
+| A model server exits with a negative or tiny cache ("available KV cache memory") | Not enough free GPU memory for its share | Lower `LITE_CTX` / `*_CTX`, lower the share of other servers in `.env`, close other GPU programs; see "Environment variables" |
+| CUDA out of memory in option 2 | Another process is using the GPU | `nvidia-smi`; stop it, or set `LITE_GPU_UTIL=0.70` |
+| First start takes many minutes | Download plus `torch.compile` | Normal; follow `docker compose --profile <p> logs -f`. Later starts are faster |
+| Interface opens but every action fails | The model servers are not healthy | `docker compose --profile <p> ps`; read the log of the service that is not `healthy` |
+| Page cannot be reached from another computer | The interface listens on `127.0.0.1` only | Use an SSH tunnel (`ssh -L 7860:localhost:7860 user@host`) |
+| Reset everything | | `docker compose --profile <p> down` (keeps data); add `-v` to also delete teacher data |
 
 ## Environment variables
 
@@ -174,7 +275,8 @@ This route is supported but not part of the validated configurations.
 
 - Measure VRAM use, download size and start-up time of options 2 and 3.
 - Confirm that the `v0.25.1` vLLM image is published for both linux/amd64 and linux/arm64.
-- Confirm the repository name of the FP8 base model (`google/gemma-4-26B-A4B-it`).
+- Download `google/gemma-4-26B-A4B-it` from scratch and measure it (the repository exists; the FP8 path of option 3 has not been run).
+- Validate the manual routes M2 and M3 on a machine without Docker.
 - Pin model revisions (only the embedding model is pinned).
 - Confirm which model served the ethics agent in the evaluation study, and align the reference
   variant if it differs.

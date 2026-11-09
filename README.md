@@ -99,10 +99,11 @@ COMPARSA_PROFILE=mock python -m comparsa demo      # one co-design cycle in the 
 pytest -q                                          # test suite (mock profile)
 ```
 
-Any OpenAI-compatible server (vLLM, Ollama, LM Studio, a cloud API) can serve the agents: set
-`COMPARSA_PROFILE=lite` and point `COMPARSA_LARGE_URL`, `COMPARSA_LARGE_MODEL` (and `MEDIUM`,
-`SMALL`, `EMBED`) at it - see `config/comparsa.yaml`. `python -m comparsa download --profile lite`
-fetches the weights of a profile into the Hugging Face cache.
+If Docker fails, or you have no NVIDIA GPU, the models can also be served by hand with vLLM or
+by any OpenAI-compatible server (Ollama, LM Studio, a cloud API): step-by-step commands in
+[Manual installation](docs/CONFIGURATIONS.md#manual-installation-without-docker), and a
+[troubleshooting table](docs/CONFIGURATIONS.md#troubleshooting) for the usual failures.
+`python -m comparsa download --profile lite` fetches the weights of a profile into the Hugging Face cache.
 
 ![Create screen](docs/screenshots/create.png)
 
