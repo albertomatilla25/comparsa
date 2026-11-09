@@ -55,7 +55,7 @@ interface run for real. This is the configuration used by the test suite and the
 | Service | Model | Precision | Context | GPU memory share |
 |---|---|---|---|---|
 | `models-lite` | downloads the two models below, then exits | | | |
-| `lite-llm` (`comparsa-lite`, port 8001) | `google/gemma-4-E4B-it` | FP8 (quantized on load), text only | 16,384 tokens, 4 concurrent sequences | `LITE_GPU_UTIL`, default 0.80 |
+| `lite-llm` (`comparsa-lite`, port 8001) | `google/gemma-4-E4B-it` | FP8 (quantized on load), text only | `LITE_CTX`, default 16,384 tokens; 4 concurrent sequences | `LITE_GPU_UTIL`, default 0.80 |
 | `embed-lite` (port 8004) | `intfloat/multilingual-e5-small` (pinned revision) | native | 512 tokens | 0.05 |
 | `app-lite` | web interface; starts when both servers are healthy | | | |
 
@@ -70,8 +70,8 @@ interface run for real. This is the configuration used by the test suite and the
 | Service | Model | Precision | Context | GPU memory share |
 |---|---|---|---|---|
 | `models-full` | downloads the four models below, then exits | | | |
-| `large` (`comparsa-large`, port 8001) | `google/gemma-4-26B-A4B-it` | FP8 | 16,384 | `LARGE_GPU_UTIL`, default 0.40 |
-| `medium` (`comparsa-medium`, port 8002) | `google/gemma-4-12B-it` | FP8 | 12,288 | `MEDIUM_GPU_UTIL`, default 0.25 |
+| `large` (`comparsa-large`, port 8001) | `google/gemma-4-26B-A4B-it` | FP8 | `LARGE_CTX`, default 32,768 | `LARGE_GPU_UTIL`, default 0.40 |
+| `medium` (`comparsa-medium`, port 8002) | `google/gemma-4-12B-it` | FP8 | `MEDIUM_CTX`, default 32,768 | `MEDIUM_GPU_UTIL`, default 0.25 |
 | `small` (`comparsa-small`, port 8003) | `google/gemma-4-E4B-it` | FP8 | 8,192 | `SMALL_GPU_UTIL`, default 0.12 |
 | `embed` (port 8004) | `intfloat/multilingual-e5-small` | native | 512 | `EMBED_GPU_UTIL`, default 0.03 |
 | `app-full` | web interface; starts when the four servers are healthy | | | |
@@ -99,6 +99,12 @@ The downloader then fetches the NVFP4 model instead of the FP8 one. Everything e
 identical to the default option 3.
 
 ## Common behaviour of options 2 and 3
+
+0. **Material length.** The generator and the integrator have no output cap: a material is
+   bounded only by the context length of the model. The integrator reads the draft and the two
+   reviews and rewrites the whole material, so the longest material is a little under half the
+   context (about 7,000 tokens in option 2 and 15,000 in option 3 with the defaults). The
+   reviewers read the whole material too, which is why the medium model has the same context.
 
 1. **Download.** `models-lite` / `models-full` run `python -m comparsa download --profile ...`
    and store the weights in `./models` (Hugging Face cache layout). Models already present are
@@ -144,6 +150,8 @@ This route is supported but not part of the validated configurations.
 | `COMPARSA_PORT` | all | 7860 | port of the interface on the host |
 | `VLLM_IMAGE` | 2, 3 | `vllm/vllm-openai:v0.25.1` | model server image |
 | `LITE_GPU_UTIL` | 2 | 0.80 | GPU memory share of the lite model |
+| `LITE_CTX` | 2 | 16384 | context length of the lite model |
+| `LARGE_CTX`, `MEDIUM_CTX` | 3 | 32768 | context length of the large and medium models |
 | `LARGE_MODEL` | 3 | `google/gemma-4-26B-A4B-it` | repository of the large model |
 | `LARGE_QUANT` | 3 | `fp8` | quantization of the large model (`modelopt` for NVFP4) |
 | `LARGE_GPU_UTIL`, `MEDIUM_GPU_UTIL`, `SMALL_GPU_UTIL`, `EMBED_GPU_UTIL` | 3 | 0.40, 0.25, 0.12, 0.03 | GPU memory share per server |

@@ -16,14 +16,14 @@
 
 x-app: &app
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.6
+  image: comparsa:0.2.7
   volumes: ["comparsa-data:/data"]
   ports: ["127.0.0.1:${COMPARSA_PORT:-7860}:7860"]
   restart: unless-stopped
 
 x-downloader: &downloader
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.6
+  image: comparsa:0.2.7
   user: "0:0"                          # writes to the bind-mounted ./models
   volumes: ["./models:/models"]
   environment: &dl-env
@@ -66,7 +66,7 @@ services:
     depends_on: {models-lite: {condition: service_completed_successfully}}
     command: >
       --model google/gemma-4-E4B-it --served-model-name comparsa-lite --quantization fp8
-      --language-model-only --max-model-len 16384 --max-num-seqs 4
+      --language-model-only --max-model-len ${LITE_CTX:-16384} --max-num-seqs 4
       --gpu-memory-utilization ${LITE_GPU_UTIL:-0.80}
       --host 0.0.0.0 --port 8001
     healthcheck:
@@ -113,7 +113,7 @@ services:
     depends_on: {models-full: {condition: service_completed_successfully}}
     command: >
       --model ${LARGE_MODEL:-google/gemma-4-26B-A4B-it} --served-model-name comparsa-large
-      --quantization ${LARGE_QUANT:-fp8} --language-model-only --max-model-len 16384
+      --quantization ${LARGE_QUANT:-fp8} --language-model-only --max-model-len ${LARGE_CTX:-32768}
       --max-num-seqs 8 --gpu-memory-utilization ${LARGE_GPU_UTIL:-0.40}
       --host 0.0.0.0 --port 8001
     healthcheck:
@@ -128,7 +128,7 @@ services:
       large: {condition: service_healthy}
     command: >
       --model google/gemma-4-12B-it --served-model-name comparsa-medium --quantization fp8
-      --language-model-only --max-model-len 12288 --max-num-seqs 8
+      --language-model-only --max-model-len ${MEDIUM_CTX:-32768} --max-num-seqs 8
       --gpu-memory-utilization ${MEDIUM_GPU_UTIL:-0.25}
       --host 0.0.0.0 --port 8002
     healthcheck:

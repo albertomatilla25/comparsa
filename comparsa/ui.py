@@ -59,7 +59,8 @@ footer, .built-with, .show-api {{ display: none !important; }}
 .notice {{ font-size: 13px; }}
 .status {{ font-size: 13px; color: {MUTED}; min-height: 20px; }}
 .status strong {{ color: {INK}; font-weight: 500; }}
-.sheet {{ padding: 20px 28px !important; min-height: 460px; }}
+.sheet {{ padding: 20px 28px !important; min-height: 460px; max-height: 72vh;
+          overflow-y: auto !important; scroll-behavior: auto; }}
 .sheet .prose, .sheet > div {{ border: none !important; background: transparent !important; }}
 .placeholder {{ color: {MUTED}; padding-top: 180px; text-align: center; font-size: 14px; }}
 .sheet h1 {{ font-size: 24px; letter-spacing: -0.02em; }}
@@ -529,9 +530,28 @@ def build() -> gr.Blocks:
     return app
 
 
+# Keep the material panel scrolled to the newest text while it streams, unless the reader has
+# scrolled up to read; scrolling back to the bottom resumes following.
+FOLLOW_JS = """
+() => {
+  const attach = () => {
+    const box = document.querySelector('.sheet');
+    if (!box) { setTimeout(attach, 500); return; }
+    let follow = true;
+    box.addEventListener('scroll', () => {
+      follow = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    });
+    new MutationObserver(() => { if (follow) box.scrollTop = box.scrollHeight; })
+      .observe(box, {childList: true, subtree: true, characterData: true});
+  };
+  attach();
+}
+"""
+
+
 def launch(host: str = "127.0.0.1", port: int = 7860) -> None:
     store.purge_old_feedback(int(settings.get().memory.get("raw_feedback_retention_days", 180)))
     build().queue(default_concurrency_limit=4).launch(
-        server_name=host, server_port=port, theme=THEME, css=CSS, footer_links=[],
+        server_name=host, server_port=port, theme=THEME, css=CSS, js=FOLLOW_JS, footer_links=[],
         show_error=True, favicon_path=None,
     )

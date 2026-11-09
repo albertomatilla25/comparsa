@@ -8,6 +8,7 @@
 | 2.2 | Lite in FP8 and text-only (fits 16 GB GPUs); full runs on any NVIDIA GPU with enough memory (FP8), NVFP4 kept as the reference variant via `.env`; GPU memory shares configurable; model servers named by role; docs/CONFIGURATIONS.md | done (v0.2.2) |
 | 2.5 | Validation findings: subject confirmed with Enter (guide + messages), topic required, pipeline errors surfaced instead of hanging, model servers started in sequence (concurrent start-up failed on the DGX Spark) | done (v0.2.5) |
 | 2.6 | Subject indexes record their embedding model and are re-embedded automatically when it changes (mock index used with a real model failed: 256 vs 384 dimensions) | done (v0.2.6) |
+| 2.7 | Material panel scrolls and follows the text while it is written; no output cap for generator and integrator; context length configurable (32k for large and medium in full) | done (v0.2.7) |
 | 3 | Full and lite profiles validated on real models (x86 and arm64); measure VRAM and download sizes; pin model revisions; prompt tuning for non-language subjects | next |
 | 4 | Documentation, screenshots, demo video, release v1.0.0 on GitHub, Zenodo DOI | |
 | 5 | SoftwareX manuscript (code metadata table, illustrative example, impact from the CALICO study) | |

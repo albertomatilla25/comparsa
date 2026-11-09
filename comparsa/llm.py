@@ -85,9 +85,10 @@ async def chat(
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
         temperature=spec.temperature,
         top_p=spec.top_p,
-        max_tokens=spec.max_tokens,
         seed=seed,
     )
+    if spec.max_tokens:  # no cap when unset: the server allows up to its context length
+        kwargs["max_tokens"] = spec.max_tokens
     if json_schema is not None:
         kwargs["response_format"] = {
             "type": "json_schema",

@@ -34,7 +34,7 @@ class AgentSpec:
     role: str
     temperature: float
     top_p: float
-    max_tokens: int
+    max_tokens: int | None = None  # None: no cap, up to the model's context length
 
 
 @dataclass
