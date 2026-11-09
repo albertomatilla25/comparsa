@@ -6,6 +6,7 @@
     python -m comparsa consolidate TEACHER SUBJECT
     python -m comparsa export TEACHER > data.json
     python -m comparsa erase TEACHER
+    python -m comparsa download [--profile lite|full] [--check]
 """
 from __future__ import annotations
 
@@ -36,8 +37,17 @@ def main(argv: list[str] | None = None) -> int:
     con = sub.add_parser("consolidate"); con.add_argument("teacher"); con.add_argument("subject")
     exp = sub.add_parser("export"); exp.add_argument("teacher")
     era = sub.add_parser("erase"); era.add_argument("teacher")
+    dl = sub.add_parser("download"); dl.add_argument("--profile"); dl.add_argument("--check", action="store_true")
     a = p.parse_args(argv)
 
+    if a.cmd == "download":
+        from . import models
+        try:
+            missing = models.download(a.profile, check_only=a.check)
+        except (models.DownloadError, ValueError) as err:
+            print(err, file=sys.stderr)
+            return 1
+        return 1 if missing else 0
     if a.cmd == "ui":
         from . import ui as web
         web.launch(a.host, a.port)

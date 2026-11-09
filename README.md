@@ -39,26 +39,68 @@ and erasure of all stored data from the interface or the CLI.
 
 ## Quick start
 
+You need [Docker](https://docs.docker.com/get-docker/) with Compose v2. Choose **one** option;
+all three run the same code and open the same interface at **http://localhost:7860**.
+
+| Option | For | Hardware | Models |
+|---|---|---|---|
+| 1. `mock` | trying the interface and workflow, reviewing the software | any computer, no GPU | none (simulated agents) |
+| 2. `lite` | running COMPARSA for real on a workstation | one NVIDIA GPU <!-- TODO phase 3: minimum VRAM --> | Gemma 4 E4B + multilingual-e5-small |
+| 3. `full` | the configuration used in the evaluation study | DGX Spark or another NVIDIA Blackwell host (NVFP4) | Gemma 4 26B-A4B, 12B, E4B + multilingual-e5-small |
+
+```bash
+git clone https://github.com/<org>/comparsa.git && cd comparsa
+```
+
+### Option 1 - mock (no GPU)
+
+```bash
+docker compose --profile mock up --build
+```
+
+The agents return pre-written replies, so every screen and every step of the workflow can be
+explored without any model. Stop with `Ctrl+C`.
+
+### Options 2 and 3 - real models
+
+1. Install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
+   (Linux, or Windows with WSL 2).
+2. Gemma models are gated. Sign in to huggingface.co and accept the licence on each model page:
+   - option 2: [google/gemma-4-E4B-it](https://huggingface.co/google/gemma-4-E4B-it)
+   - option 3: the one above, [google/gemma-4-12B-it](https://huggingface.co/google/gemma-4-12B-it)
+     and [nvidia/Gemma-4-26B-A4B-NVFP4](https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4)
+3. Create a read token at <https://huggingface.co/settings/tokens> and put it in `.env`:
+   ```bash
+   cp .env.example .env      # then edit HF_TOKEN=...
+   ```
+4. Start:
+   ```bash
+   docker compose --profile lite up --build      # option 2
+   docker compose --profile full up --build      # option 3
+   ```
+
+The first run downloads the weights to `./models` <!-- TODO phase 3: download size -->, then
+waits until every model server reports healthy before starting the interface; later runs start
+from the local copy. At inference time the model servers run offline: no text leaves the machine.
+
+If a model cannot be downloaded the `models-*` step stops with an explanation (licence not
+accepted, missing token, no network). Check progress with `docker compose --profile lite logs -f`.
+
+### Without Docker
+
 ```bash
 pip install -r requirements.txt
-COMPARSA_PROFILE=mock python -m comparsa ui        # web interface at http://127.0.0.1:7860, no GPU needed
+COMPARSA_PROFILE=mock python -m comparsa ui        # interface, no GPU needed
 COMPARSA_PROFILE=mock python -m comparsa demo      # one co-design cycle in the terminal
 pytest -q                                          # test suite (mock profile)
 ```
 
+Any OpenAI-compatible server (vLLM, Ollama, LM Studio, a cloud API) can serve the agents: set
+`COMPARSA_PROFILE=lite` and point `COMPARSA_LARGE_URL`, `COMPARSA_LARGE_MODEL` (and `MEDIUM`,
+`SMALL`, `EMBED`) at it - see `config/comparsa.yaml`. `python -m comparsa download --profile lite`
+fetches the weights of a profile into the Hugging Face cache.
+
 ![Create screen](docs/screenshots/create.png)
-
-With Docker:
-
-```bash
-docker compose --profile mock up    # demo, no GPU
-docker compose --profile lite up    # one consumer GPU
-docker compose --profile full up    # DGX Spark-class host
-```
-
-Any OpenAI-compatible server (vLLM, Ollama, LM Studio, a cloud API) can be used by setting
-`COMPARSA_LARGE_URL`, `COMPARSA_LARGE_MODEL` (and `MEDIUM`, `SMALL`, `EMBED`) - see
-`config/comparsa.yaml`.
 
 ## Command line
 

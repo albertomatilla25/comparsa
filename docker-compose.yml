@@ -1,91 +1,166 @@
-# COMPARSA - choose a profile:
-#   docker compose --profile mock up      # no GPU (demo / review)
-#   docker compose --profile lite up      # one consumer GPU, one small model
-#   docker compose --profile full up      # DGX Spark-class host, three models + embeddings
-# Model weights are NOT shipped: they are downloaded to ./models (HF cache) on first run.
+# COMPARSA - one compose file, three ways to run it. Pick ONE profile:
+#
+#   1) docker compose --profile mock up --build   # no GPU, simulated agents (demo / review)
+#   2) docker compose --profile lite up --build   # one NVIDIA GPU, one small model
+#   3) docker compose --profile full up --build   # DGX Spark-class host, three models + embeddings
+#
+# Then open http://localhost:7860.
+# Profiles 2 and 3 download the model weights to ./models on the first run (gated models need
+# HF_TOKEN in .env; see .env.example) and start the interface once every model is healthy.
+# Weights are never redistributed with COMPARSA.
 
 x-app: &app
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.0
+  image: comparsa:0.2.1
   volumes: ["comparsa-data:/data"]
-  ports: ["127.0.0.1:7860:7860"]
+  ports: ["127.0.0.1:${COMPARSA_PORT:-7860}:7860"]
+  restart: unless-stopped
+
+x-downloader: &downloader
+  build: {context: ., dockerfile: docker/Dockerfile}
+  image: comparsa:0.2.1
+  user: "0:0"                          # writes to the bind-mounted ./models
+  volumes: ["./models:/models"]
+  environment: &dl-env
+    HF_HOME: /models
+    HF_TOKEN: ${HF_TOKEN:-}
+  restart: "no"
 
 x-vllm: &vllm
-  image: vllm/vllm-openai@sha256:e4f88a835143cd22aee2397a26ec6bb80b3a4a6fe0c882bcbc63822904766089  # vLLM 0.25.1
-  network_mode: host
+  image: ${VLLM_IMAGE:-vllm/vllm-openai:v0.25.1}
   ipc: host
   volumes: ["./models:/root/.cache/huggingface"]
+  environment:
+    HF_HUB_OFFLINE: "1"                # weights come from ./models only: no network at inference
   deploy: {resources: {reservations: {devices: [{driver: nvidia, count: all, capabilities: [gpu]}]}}}
+  restart: unless-stopped
+
+x-health: &health
+  interval: 15s
+  timeout: 10s
+  retries: 20
+  start_period: 30m                    # first load of a large model can be slow
 
 services:
+  # ---------------------------------------------------------------- 1) mock
   app-mock:
     <<: *app
     profiles: ["mock"]
     environment: {COMPARSA_PROFILE: mock}
 
-  app-lite:
-    <<: *app
+  # ---------------------------------------------------------------- 2) lite
+  models-lite:
+    <<: *downloader
     profiles: ["lite"]
-    network_mode: host
-    ports: []
-    environment: {COMPARSA_PROFILE: lite}
-    command: ["python", "-m", "comparsa", "ui", "--host", "127.0.0.1", "--port", "7860"]
-    depends_on: [lite-llm, embed-lite]
+    environment: {<<: *dl-env, COMPARSA_PROFILE: lite}
+    command: ["python", "-m", "comparsa", "download", "--profile", "lite"]
 
   lite-llm:
     <<: *vllm
     profiles: ["lite"]
+    depends_on: {models-lite: {condition: service_completed_successfully}}
     command: >
       --model google/gemma-4-E4B-it --served-model-name comparsa-lite
-      --max-model-len 16384 --gpu-memory-utilization 0.80 --host 127.0.0.1 --port 8001
+      --max-model-len 16384 --gpu-memory-utilization ${LITE_GPU_UTIL:-0.80}
+      --host 0.0.0.0 --port 8001
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=5)"]
 
   embed-lite:
     <<: *vllm
     profiles: ["lite"]
+    depends_on: {models-lite: {condition: service_completed_successfully}}
     command: >
-      --model intfloat/multilingual-e5-small --served-model-name multilingual-e5-small
-      --runner pooling --max-model-len 512 --gpu-memory-utilization 0.05 --host 127.0.0.1 --port 8004
+      --model intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3
+      --served-model-name multilingual-e5-small --runner pooling --max-model-len 512
+      --gpu-memory-utilization 0.05 --host 0.0.0.0 --port 8004
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health', timeout=5)"]
 
-  app-full:
+  app-lite:
     <<: *app
+    profiles: ["lite"]
+    environment:
+      COMPARSA_PROFILE: lite
+      COMPARSA_LARGE_URL: http://lite-llm:8001/v1
+      COMPARSA_MEDIUM_URL: http://lite-llm:8001/v1
+      COMPARSA_SMALL_URL: http://lite-llm:8001/v1
+      COMPARSA_EMBED_URL: http://embed-lite:8004/v1
+    depends_on:
+      lite-llm: {condition: service_healthy}
+      embed-lite: {condition: service_healthy}
+
+  # ---------------------------------------------------------------- 3) full
+  models-full:
+    <<: *downloader
     profiles: ["full"]
-    network_mode: host
-    ports: []
-    environment: {COMPARSA_PROFILE: full}
-    command: ["python", "-m", "comparsa", "ui", "--host", "127.0.0.1", "--port", "7860"]
-    depends_on: [large, medium, small, embed]
+    environment: {<<: *dl-env, COMPARSA_PROFILE: full}
+    command: ["python", "-m", "comparsa", "download", "--profile", "full"]
 
   large:
     <<: *vllm
     profiles: ["full"]
+    depends_on: {models-full: {condition: service_completed_successfully}}
     command: >
       --model nvidia/Gemma-4-26B-A4B-NVFP4 --served-model-name gen26b --quantization modelopt
       --language-model-only --max-model-len 16384 --max-num-seqs 8 --gpu-memory-utilization 0.30
-      --host 127.0.0.1 --port 8001
+      --host 0.0.0.0 --port 8001
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=5)"]
 
   medium:
     <<: *vllm
     profiles: ["full"]
+    depends_on: {models-full: {condition: service_completed_successfully}}
     command: >
       --model google/gemma-4-12B-it --served-model-name ling12b --quantization fp8
       --language-model-only --max-model-len 12288 --max-num-seqs 8 --gpu-memory-utilization 0.22
-      --host 127.0.0.1 --port 8002
+      --host 0.0.0.0 --port 8002
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=5)"]
 
   small:
     <<: *vllm
     profiles: ["full"]
+    depends_on: {models-full: {condition: service_completed_successfully}}
     command: >
       --model google/gemma-4-E4B-it --served-model-name util4b --quantization fp8
       --language-model-only --max-model-len 8192 --max-num-seqs 8 --gpu-memory-utilization 0.10
-      --host 127.0.0.1 --port 8003
+      --host 0.0.0.0 --port 8003
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=5)"]
 
   embed:
     <<: *vllm
     profiles: ["full"]
+    depends_on: {models-full: {condition: service_completed_successfully}}
     command: >
       --model intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3
       --served-model-name multilingual-e5-small --runner pooling --max-model-len 512
-      --gpu-memory-utilization 0.03 --host 127.0.0.1 --port 8004
+      --gpu-memory-utilization 0.03 --host 0.0.0.0 --port 8004
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health', timeout=5)"]
+
+  app-full:
+    <<: *app
+    profiles: ["full"]
+    environment:
+      COMPARSA_PROFILE: full
+      COMPARSA_LARGE_URL: http://large:8001/v1
+      COMPARSA_MEDIUM_URL: http://medium:8002/v1
+      COMPARSA_SMALL_URL: http://small:8003/v1
+      COMPARSA_EMBED_URL: http://embed:8004/v1
+    depends_on:
+      large: {condition: service_healthy}
+      medium: {condition: service_healthy}
+      small: {condition: service_healthy}
+      embed: {condition: service_healthy}
 
 volumes:
   comparsa-data:

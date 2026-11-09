@@ -7,6 +7,20 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install numpy openai pydantic python-docx pypdf pyyaml pytest
+      - run: pip install -r requirements.txt pytest
       - run: pytest -q
         env: {COMPARSA_PROFILE: mock}
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose file is valid for every profile
+        run: for p in mock lite full; do docker compose --profile $p config -q; done
+      - name: Build the image and smoke-test the mock profile
+        run: |
+          docker compose --profile mock up -d --build
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:7860/ >/dev/null && break; sleep 2; done
+          curl -fs http://127.0.0.1:7860/ >/dev/null
+          docker compose --profile mock run --rm app-mock python -m comparsa demo
+          docker compose --profile mock down -v

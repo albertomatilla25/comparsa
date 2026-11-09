@@ -1,0 +1,7 @@
+models/
+data/
+.env
+.git/
+**/__pycache__/
+.pytest_cache/
+docs/screenshots/

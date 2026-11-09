@@ -4,6 +4,7 @@
 |---|---|---|
 | 1 | Core in English: configurable backends (full/lite/mock), 7 agents, university brief (course level, optional Bloom, material types), per-subject RAG with PDF/DOCX/MD ingestion, per-teacher/per-subject memory with curator, GDPR operations, DOCX export, CLI, tests, Docker profiles, CI | done (v0.1.0) |
 | 2 | Gradio UI with custom theme (Create, Library, Memory, Settings), streaming, first-use privacy notice, idle-time consolidation | done (v0.2.0) |
-| 3 | Full and lite profiles validated on real models; prompt tuning for non-language subjects; model download script | next |
+| 2.1 | Single compose file for the three options (mock, lite, full): automatic model download with clear errors for gated models, healthchecks, bridge network (Docker Desktop compatible), offline inference, configurable vLLM image, Docker job in CI | done (v0.2.1) |
+| 3 | Full and lite profiles validated on real models (x86 and arm64); measure VRAM and download sizes; pin model revisions; prompt tuning for non-language subjects | next |
 | 4 | Documentation, screenshots, demo video, release v1.0.0 on GitHub, Zenodo DOI | |
 | 5 | SoftwareX manuscript (code metadata table, illustrative example, impact from the CALICO study) | |
