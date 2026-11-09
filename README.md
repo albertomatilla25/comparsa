@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo/logo.jpg" alt="Logo de Comparsa" width="600"/>
+  <img src="logo/logo.jpg" alt="Logo de Comparsa" width="700"/>
 </p>
 
 # COMPARSA
