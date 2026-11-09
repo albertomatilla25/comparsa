@@ -107,8 +107,12 @@ identical to the default option 3.
    completed successfully.
 2. **Offline inference.** Model servers run with `HF_HUB_OFFLINE=1`: they read weights from
    `./models` only, and no text sent to the agents leaves the machine.
-3. **Start-up order.** Each server reports `/health`; the interface starts only when every
-   server is healthy (first load may take several minutes; the limit is 30 minutes).
+3. **Start-up order.** Model servers start one after another (option 3: large, medium, small,
+   embeddings; option 2: model, embeddings). vLLM sizes its context cache from the memory that
+   is free when it starts, so concurrent start-up on shared memory (e.g. DGX Spark) can leave a
+   server without cache and make it fail. Each server reports `/health`; the next one, and
+   finally the interface, start only when it is healthy (first load may take several minutes
+   per model; the limit is 30 minutes each).
 4. **Networking.** Services talk over a private Compose network; only the interface is
    published, on `127.0.0.1:${COMPARSA_PORT:-7860}`. Model servers are not reachable from
    outside the host.

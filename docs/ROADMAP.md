@@ -6,6 +6,7 @@
 | 2 | Gradio UI with custom theme (Create, Library, Memory, Settings), streaming, first-use privacy notice, idle-time consolidation | done (v0.2.0) |
 | 2.1 | Single compose file for the three options (mock, lite, full): automatic model download with clear errors for gated models, healthchecks, bridge network (Docker Desktop compatible), offline inference, configurable vLLM image, Docker job in CI | done (v0.2.1) |
 | 2.2 | Lite in FP8 and text-only (fits 16 GB GPUs); full runs on any NVIDIA GPU with enough memory (FP8), NVFP4 kept as the reference variant via `.env`; GPU memory shares configurable; model servers named by role; docs/CONFIGURATIONS.md | done (v0.2.2) |
+| 2.5 | Validation findings: subject confirmed with Enter (guide + messages), topic required, pipeline errors surfaced instead of hanging, model servers started in sequence (concurrent start-up failed on the DGX Spark) | done (v0.2.5) |
 | 3 | Full and lite profiles validated on real models (x86 and arm64); measure VRAM and download sizes; pin model revisions; prompt tuning for non-language subjects | next |
 | 4 | Documentation, screenshots, demo video, release v1.0.0 on GitHub, Zenodo DOI | |
 | 5 | SoftwareX manuscript (code metadata table, illustrative example, impact from the CALICO study) | |

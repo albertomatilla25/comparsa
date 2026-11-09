@@ -10,19 +10,20 @@
 #
 # Then open http://localhost:7860.
 # Profiles 2 and 3 download the model weights to ./models on the first run (gated models need
-# HF_TOKEN in .env; see .env.example) and start the interface once every model is healthy.
+# HF_TOKEN in .env; see .env.example), start the model servers one after another (each one sizes
+# its cache from the memory left by the previous ones) and start the interface once all are healthy.
 # Weights are never redistributed with COMPARSA.
 
 x-app: &app
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.4
+  image: comparsa:0.2.5
   volumes: ["comparsa-data:/data"]
   ports: ["127.0.0.1:${COMPARSA_PORT:-7860}:7860"]
   restart: unless-stopped
 
 x-downloader: &downloader
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.4
+  image: comparsa:0.2.5
   user: "0:0"                          # writes to the bind-mounted ./models
   volumes: ["./models:/models"]
   environment: &dl-env
@@ -75,7 +76,9 @@ services:
   embed-lite:
     <<: *vllm
     profiles: ["lite"]
-    depends_on: {models-lite: {condition: service_completed_successfully}}
+    depends_on:                      # start after lite-llm: vLLM sizes its cache from the memory free at start-up
+      models-lite: {condition: service_completed_successfully}
+      lite-llm: {condition: service_healthy}
     command: >
       --model intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3
       --served-model-name multilingual-e5-small --runner pooling --max-model-len 512
@@ -120,7 +123,9 @@ services:
   medium:
     <<: *vllm
     profiles: ["full"]
-    depends_on: {models-full: {condition: service_completed_successfully}}
+    depends_on:                      # start after large: vLLM sizes its cache from the memory free at start-up
+      models-full: {condition: service_completed_successfully}
+      large: {condition: service_healthy}
     command: >
       --model google/gemma-4-12B-it --served-model-name comparsa-medium --quantization fp8
       --language-model-only --max-model-len 12288 --max-num-seqs 8
@@ -133,7 +138,9 @@ services:
   small:
     <<: *vllm
     profiles: ["full"]
-    depends_on: {models-full: {condition: service_completed_successfully}}
+    depends_on:                      # start after medium: vLLM sizes its cache from the memory free at start-up
+      models-full: {condition: service_completed_successfully}
+      medium: {condition: service_healthy}
     command: >
       --model google/gemma-4-E4B-it --served-model-name comparsa-small --quantization fp8
       --language-model-only --max-model-len 8192 --max-num-seqs 8
@@ -146,7 +153,9 @@ services:
   embed:
     <<: *vllm
     profiles: ["full"]
-    depends_on: {models-full: {condition: service_completed_successfully}}
+    depends_on:                      # start after small: vLLM sizes its cache from the memory free at start-up
+      models-full: {condition: service_completed_successfully}
+      small: {condition: service_healthy}
     command: >
       --model intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3
       --served-model-name multilingual-e5-small --runner pooling --max-model-len 512
