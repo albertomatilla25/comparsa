@@ -11,7 +11,7 @@ def test_mock_needs_no_models():
 def test_profiles_list_models():
     full = [m.repo for m in models.required("full")]
     lite = [m.repo for m in models.required("lite")]
-    assert "nvidia/Gemma-4-26B-A4B-NVFP4" in full and len(full) == 4
+    assert "google/gemma-4-26B-A4B-it" in full and len(full) == 4
     assert lite == ["google/gemma-4-E4B-it", "intfloat/multilingual-e5-small"]
 
 
@@ -40,3 +40,10 @@ def test_gated_error_is_explained(monkeypatch):
 def test_unknown_profile():
     with pytest.raises(ValueError):
         models.required("huge")
+
+
+def test_reference_variant_override(monkeypatch):
+    monkeypatch.setenv("LARGE_MODEL", "nvidia/Gemma-4-26B-A4B-NVFP4")
+    assert models.required("full")[0].repo == "nvidia/Gemma-4-26B-A4B-NVFP4"
+    monkeypatch.setenv("LARGE_MODEL", "")          # empty value in .env means "default"
+    assert models.required("full")[0].repo == "google/gemma-4-26B-A4B-it"

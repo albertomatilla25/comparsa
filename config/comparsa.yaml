@@ -4,18 +4,18 @@
 profile: mock            # full | lite | mock
 
 profiles:
-  full:                  # DGX Spark-class host: one vLLM server per role
+  full:                  # one vLLM server per role (three models + embeddings)
     endpoints:
-      large:  {base_url: "http://localhost:8001/v1", model: "gen26b"}
-      medium: {base_url: "http://localhost:8002/v1", model: "ling12b"}
-      small:  {base_url: "http://localhost:8003/v1", model: "util4b"}
+      large:  {base_url: "http://localhost:8001/v1", model: "comparsa-large"}
+      medium: {base_url: "http://localhost:8002/v1", model: "comparsa-medium"}
+      small:  {base_url: "http://localhost:8003/v1", model: "comparsa-small"}
     embeddings: {base_url: "http://localhost:8004/v1", model: "multilingual-e5-small"}
     models:              # weights fetched by `python -m comparsa download` (keep in sync with docker-compose.yml)
-      - {repo: "nvidia/Gemma-4-26B-A4B-NVFP4", gated: true}
+      - {repo: "google/gemma-4-26B-A4B-it", env: LARGE_MODEL, gated: true}   # reference variant: nvidia/Gemma-4-26B-A4B-NVFP4
       - {repo: "google/gemma-4-12B-it", gated: true}
       - {repo: "google/gemma-4-E4B-it", gated: true}
       - {repo: "intfloat/multilingual-e5-small", revision: "614241f622f53c4eeff9890bdc4f31cfecc418b3"}
-  lite:                  # single consumer GPU: one small model serves every role
+  lite:                  # one GPU: one small model (FP8) serves every role
     endpoints:
       large:  {base_url: "http://localhost:8001/v1", model: "comparsa-lite"}
       medium: {base_url: "http://localhost:8001/v1", model: "comparsa-lite"}

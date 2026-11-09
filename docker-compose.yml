@@ -2,7 +2,11 @@
 #
 #   1) docker compose --profile mock up --build   # no GPU, simulated agents (demo / review)
 #   2) docker compose --profile lite up --build   # one NVIDIA GPU, one small model
-#   3) docker compose --profile full up --build   # DGX Spark-class host, three models + embeddings
+#   3) docker compose --profile full up --build   # NVIDIA GPU(s) with ~80 GB, three models + embeddings
+#
+# Profile 3 reference variant (configuration of the evaluation study, NVIDIA Blackwell only):
+#   set LARGE_MODEL=nvidia/Gemma-4-26B-A4B-NVFP4 and LARGE_QUANT=modelopt in .env
+#   (see .env.example and docs/CONFIGURATIONS.md).
 #
 # Then open http://localhost:7860.
 # Profiles 2 and 3 download the model weights to ./models on the first run (gated models need
@@ -11,14 +15,14 @@
 
 x-app: &app
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.1
+  image: comparsa:0.2.2
   volumes: ["comparsa-data:/data"]
   ports: ["127.0.0.1:${COMPARSA_PORT:-7860}:7860"]
   restart: unless-stopped
 
 x-downloader: &downloader
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.1
+  image: comparsa:0.2.2
   user: "0:0"                          # writes to the bind-mounted ./models
   volumes: ["./models:/models"]
   environment: &dl-env
@@ -60,8 +64,9 @@ services:
     profiles: ["lite"]
     depends_on: {models-lite: {condition: service_completed_successfully}}
     command: >
-      --model google/gemma-4-E4B-it --served-model-name comparsa-lite
-      --max-model-len 16384 --gpu-memory-utilization ${LITE_GPU_UTIL:-0.80}
+      --model google/gemma-4-E4B-it --served-model-name comparsa-lite --quantization fp8
+      --language-model-only --max-model-len 16384 --max-num-seqs 4
+      --gpu-memory-utilization ${LITE_GPU_UTIL:-0.80}
       --host 0.0.0.0 --port 8001
     healthcheck:
       <<: *health
@@ -96,7 +101,7 @@ services:
   models-full:
     <<: *downloader
     profiles: ["full"]
-    environment: {<<: *dl-env, COMPARSA_PROFILE: full}
+    environment: {<<: *dl-env, COMPARSA_PROFILE: full, LARGE_MODEL: "${LARGE_MODEL:-}"}
     command: ["python", "-m", "comparsa", "download", "--profile", "full"]
 
   large:
@@ -104,8 +109,9 @@ services:
     profiles: ["full"]
     depends_on: {models-full: {condition: service_completed_successfully}}
     command: >
-      --model nvidia/Gemma-4-26B-A4B-NVFP4 --served-model-name gen26b --quantization modelopt
-      --language-model-only --max-model-len 16384 --max-num-seqs 8 --gpu-memory-utilization 0.30
+      --model ${LARGE_MODEL:-google/gemma-4-26B-A4B-it} --served-model-name comparsa-large
+      --quantization ${LARGE_QUANT:-fp8} --language-model-only --max-model-len 16384
+      --max-num-seqs 8 --gpu-memory-utilization ${LARGE_GPU_UTIL:-0.40}
       --host 0.0.0.0 --port 8001
     healthcheck:
       <<: *health
@@ -116,8 +122,9 @@ services:
     profiles: ["full"]
     depends_on: {models-full: {condition: service_completed_successfully}}
     command: >
-      --model google/gemma-4-12B-it --served-model-name ling12b --quantization fp8
-      --language-model-only --max-model-len 12288 --max-num-seqs 8 --gpu-memory-utilization 0.22
+      --model google/gemma-4-12B-it --served-model-name comparsa-medium --quantization fp8
+      --language-model-only --max-model-len 12288 --max-num-seqs 8
+      --gpu-memory-utilization ${MEDIUM_GPU_UTIL:-0.25}
       --host 0.0.0.0 --port 8002
     healthcheck:
       <<: *health
@@ -128,8 +135,9 @@ services:
     profiles: ["full"]
     depends_on: {models-full: {condition: service_completed_successfully}}
     command: >
-      --model google/gemma-4-E4B-it --served-model-name util4b --quantization fp8
-      --language-model-only --max-model-len 8192 --max-num-seqs 8 --gpu-memory-utilization 0.10
+      --model google/gemma-4-E4B-it --served-model-name comparsa-small --quantization fp8
+      --language-model-only --max-model-len 8192 --max-num-seqs 8
+      --gpu-memory-utilization ${SMALL_GPU_UTIL:-0.12}
       --host 0.0.0.0 --port 8003
     healthcheck:
       <<: *health
@@ -142,7 +150,7 @@ services:
     command: >
       --model intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3
       --served-model-name multilingual-e5-small --runner pooling --max-model-len 512
-      --gpu-memory-utilization 0.03 --host 0.0.0.0 --port 8004
+      --gpu-memory-utilization ${EMBED_GPU_UTIL:-0.03} --host 0.0.0.0 --port 8004
     healthcheck:
       <<: *health
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health', timeout=5)"]

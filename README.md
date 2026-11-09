@@ -41,12 +41,15 @@ and erasure of all stored data from the interface or the CLI.
 
 You need [Docker](https://docs.docker.com/get-docker/) with Compose v2. Choose **one** option;
 all three run the same code and open the same interface at **http://localhost:7860**.
+The seven agents are the same in every option; only the models behind them change. Details,
+memory settings and the reference variant used in the evaluation study (NVFP4, NVIDIA
+Blackwell): [docs/CONFIGURATIONS.md](docs/CONFIGURATIONS.md).
 
 | Option | For | Hardware | Models |
 |---|---|---|---|
 | 1. `mock` | trying the interface and workflow, reviewing the software | any computer, no GPU | none (simulated agents) |
-| 2. `lite` | running COMPARSA for real on a workstation | one NVIDIA GPU <!-- TODO phase 3: minimum VRAM --> | Gemma 4 E4B + multilingual-e5-small |
-| 3. `full` | the configuration used in the evaluation study | DGX Spark or another NVIDIA Blackwell host (NVFP4) | Gemma 4 26B-A4B, 12B, E4B + multilingual-e5-small |
+| 2. `lite` | running COMPARSA for real on a workstation | one NVIDIA GPU with 16 GB | Gemma 4 E4B (FP8) + multilingual-e5-small |
+| 3. `full` | the complete three-model architecture | NVIDIA GPU(s) with about 80 GB | Gemma 4 26B-A4B, 12B, E4B (FP8) + multilingual-e5-small |
 
 ```bash
 git clone https://github.com/<org>/comparsa.git && cd comparsa
@@ -68,7 +71,8 @@ explored without any model. Stop with `Ctrl+C`.
 2. Gemma models are gated. Sign in to huggingface.co and accept the licence on each model page:
    - option 2: [google/gemma-4-E4B-it](https://huggingface.co/google/gemma-4-E4B-it)
    - option 3: the one above, [google/gemma-4-12B-it](https://huggingface.co/google/gemma-4-12B-it)
-     and [nvidia/Gemma-4-26B-A4B-NVFP4](https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4)
+     and [google/gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)
+     (reference variant: [nvidia/Gemma-4-26B-A4B-NVFP4](https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4))
 3. Create a read token at <https://huggingface.co/settings/tokens> and put it in `.env`:
    ```bash
    cp .env.example .env      # then edit HF_TOKEN=...

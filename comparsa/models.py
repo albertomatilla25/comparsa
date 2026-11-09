@@ -38,8 +38,14 @@ def required(profile: str | None = None) -> list[ModelSpec]:
     if profile not in raw.get("profiles", {}):
         raise ValueError(f"Unknown profile '{profile}'. Available: {list(raw['profiles'])}")
     items = raw["profiles"][profile].get("models") or []
-    return [ModelSpec(repo=i["repo"], revision=i.get("revision"), gated=bool(i.get("gated")))
-            for i in items]
+    specs = []
+    for i in items:
+        # an entry may name an environment variable that replaces its repo (e.g. LARGE_MODEL)
+        override = os.environ.get(i["env"], "").strip() if i.get("env") else ""
+        repo = override or i["repo"]
+        specs.append(ModelSpec(repo=repo, revision=None if override else i.get("revision"),
+                               gated=bool(i.get("gated"))))
+    return specs
 
 
 def _is_cached(spec: ModelSpec) -> bool:
