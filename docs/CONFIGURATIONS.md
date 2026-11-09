@@ -145,7 +145,7 @@ OpenAI-compatible HTTP servers that you start yourself.
 ### M1. The application only (mock, no GPU)
 
 ```bash
-git clone https://github.com/<org>/comparsa.git && cd comparsa
+git clone https://github.com/albertomatilla25/comparsa.git && cd comparsa
 python3 -m venv .venv && source .venv/bin/activate      # Python 3.11 or newer
 pip install -r requirements.txt
 COMPARSA_PROFILE=mock python -m comparsa ui              # http://localhost:7860

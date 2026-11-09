@@ -52,7 +52,7 @@ Blackwell): [docs/CONFIGURATIONS.md](docs/CONFIGURATIONS.md).
 | 3. `full` | the complete three-model architecture | NVIDIA GPU(s) with about 80 GB | Gemma 4 26B-A4B, 12B, E4B (FP8) + multilingual-e5-small |
 
 ```bash
-git clone https://github.com/<org>/comparsa.git && cd comparsa
+git clone https://github.com/albertomatilla25/comparsa.git && cd comparsa
 ```
 
 ### Option 1 - mock (no GPU)
