@@ -138,6 +138,10 @@ async def create(form: dict, teacher_id: str, *, on_event: EventFn = None,
     out = await _call(m, "integrator", s, u, stream=True,
                       on_token=lambda t: emit("final_token", t), mock_reply=agents.MOCK_FINAL)
     m.final, m.change_log = agents.split_change_log(out)
+    if not m.final.strip():
+        # the integrator returned no material (e.g. only a change log): never show an empty sheet
+        m.final = m.draft
+        m.change_log = ["The integrator returned no text; the reviewed draft is shown unchanged."] + m.change_log
 
     # 6) title (best effort)
     try:

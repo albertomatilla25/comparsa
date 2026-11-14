@@ -43,3 +43,11 @@ def test_docx_export(tmp_path):
     import docx
     text = "\n".join(p.text for p in docx.Document(str(out)).paragraphs)
     assert "Normalizing" in text and "Learning outcomes" in text
+
+
+def test_empty_integrator_output_falls_back_to_the_draft(monkeypatch):
+    from comparsa import agents
+    monkeypatch.setattr(agents, "MOCK_FINAL", "### CHANGE LOG\n- nothing to change")
+    m = asyncio.run(pipeline.create(FORM, "t-002"))
+    assert m.final.strip() and m.final == m.draft
+    assert "no text" in m.change_log[0]

@@ -60,8 +60,16 @@ interface run for real. This is the configuration used by the test suite and the
 | `app-lite` | web interface; starts when both servers are healthy | | | |
 
 - One model serves every agent. FP8 roughly halves the weights so that model and context
-  cache fit in 16 GB *(provisional)*; `--language-model-only` skips the vision encoder, which
+  cache fit in 16 GB (measured, see "Measurements" below); `--language-model-only` skips the vision encoder, which
   COMPARSA does not use.
+- `--enforce-eager`: without it, the compilation step (`torch.compile`) asks for a temporary
+  5.25 GiB block that does not fit next to the weights on a 16 GB GPU (measured on the RTX
+  4080 SUPER: out of memory at start-up). Eager mode skips that step and the CUDA graphs, at
+  the cost of somewhat slower generation.
+- No `--reasoning-parser` in option 2: with the small model and streaming, vLLM 0.25.1 returned
+  the whole answer in the `reasoning` field and the application received an empty text
+  (measured). Without the parser the answer arrives as normal content. The client also falls
+  back to that field if a server does it anyway.
 - FP8 runs natively on Ada (compute capability 8.9) and newer GPUs. Validation target: RTX
   4080 SUPER, 16 GB.
 
@@ -166,7 +174,7 @@ python -m comparsa download --profile lite               # or: --profile full
 
 ```bash
 vllm serve google/gemma-4-E4B-it --revision 4ecc2ba63bcac23ba4a767fc87025b1450f84c9c --served-model-name comparsa-lite --quantization fp8 \
-  --language-model-only --max-model-len 16384 --max-num-seqs 4 --reasoning-parser gemma4 \
+  --enforce-eager --language-model-only --max-model-len 16384 --max-num-seqs 4 \
   --gpu-memory-utilization 0.80 --host 127.0.0.1 --port 8001
 
 vllm serve intfloat/multilingual-e5-small --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3 \
@@ -248,7 +256,8 @@ re-embedded automatically the next time it is used.
 | `could not select device driver "nvidia"` | NVIDIA Container Toolkit missing | Install it and test `docker run --rm --gpus all ubuntu nvidia-smi -L`; if that fails use manual installation M2 or M3 |
 | `exec format error` / no matching platform | The vLLM image is not published for your CPU architecture | Check with `uname -m`; use M2 (pip) or M3 |
 | A model server exits with a negative or tiny cache ("available KV cache memory") | Not enough free GPU memory for its share | Lower `LITE_CTX` / `*_CTX`, lower the share of other servers in `.env`, close other GPU programs; see "Environment variables" |
-| CUDA out of memory in option 2 | Another process is using the GPU | `nvidia-smi`; stop it, or set `LITE_GPU_UTIL=0.70` |
+| CUDA out of memory in option 2 while compiling (`InductorError: OutOfMemoryError`) | Compilation needs a temporary block that does not fit in 16 GB | Already avoided by `--enforce-eager` in this version; if you removed it, put it back |
+| CUDA out of memory in option 2 for another reason | Another process is using the GPU | `nvidia-smi`; stop it, or set `LITE_GPU_UTIL=0.70` |
 | First start takes many minutes | Download plus `torch.compile` | Normal; follow `docker compose --profile <p> logs -f`. Later starts are faster |
 | Interface opens but every action fails | The model servers are not healthy | `docker compose --profile <p> ps`; read the log of the service that is not `healthy` |
 | Page cannot be reached from another computer | The interface listens on `127.0.0.1` only | Use an SSH tunnel (`ssh -L 7860:localhost:7860 user@host`) |
@@ -273,11 +282,27 @@ re-embedded automatically the next time it is used.
 | `SMALL_KV_BYTES` | 3 | 3221225472 | context cache of the small model, in bytes |
 | `COMPARSA_DATA_DIR` | all | `data` (`/data` in Docker) | database and indexes |
 
+## Measurements
+
+**Option 2 (lite)** - NVIDIA GeForce RTX 4080 SUPER (16 GB), x86_64, Docker 29.9 / Compose 5.7,
+vLLM 0.25.1, 10 November 2026:
+
+| Item | Measured |
+|---|---|
+| Downloaded weights (`./models`, E4B in BF16 + embeddings) | 16 GB |
+| First-run download (`models-lite`) | about 2 min 12 s on the test network |
+| vLLM image pull (linux/amd64) | about 2 min |
+| GPU memory in use with both servers up | 14.1 of 16.4 GiB |
+| KV cache of the language model | 1.38 GiB = 64,916 tokens; 3.96 requests of 16,384 tokens in parallel |
+| Start-up with weights already downloaded | 11 to 53 s (servers healthy) |
+| Generation speed (`--enforce-eager`) | about 55 tokens/s, first token after 1.5 s |
+
+**Option 3 (full)** - NVIDIA DGX Spark (GB10, 121 GiB unified memory, arm64), NVFP4 reference
+variant: cold start in 10 min 56 s, about 95 GiB in use, no restarts.
+
 ## Open items (phase 3)
 
-- Measure VRAM use, download size and start-up time of options 2 and 3.
-- Confirm that the `v0.25.1` vLLM image is published for both linux/amd64 and linux/arm64.
-- Download `google/gemma-4-26B-A4B-it` from scratch and measure it (the repository exists; the FP8 path of option 3 has not been run).
+- Download and measure the FP8 path of option 3 (`google/gemma-4-26B-A4B-it`) from scratch.
 - Validate the manual routes M2 and M3 on a machine without Docker.
 - Confirm which model served the ethics agent in the evaluation study, and align the reference
   variant if it differs.

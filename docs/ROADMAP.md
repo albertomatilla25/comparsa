@@ -12,6 +12,7 @@
 | 2.8 | Small model memory share raised (0.10 left Gemma 4 E4B FP8 without cache on the DGX Spark at cold start) | done (v0.2.8) |
 | 2.9 | Aligned with the validated EthiCALL servers: mean pooling for multilingual-e5 (indexes re-embedded automatically) and the Gemma 4 reasoning parser | done (v0.2.9) |
 | 2.10 | Compiled kernels kept in a volume; small-model cache fixed in bytes (first start of a new container failed on the DGX Spark: torch.compile peak) | done (v0.2.10) |
-| 3 | Full and lite profiles validated on real models (x86 and arm64); measure VRAM and download sizes; pin model revisions; prompt tuning for non-language subjects | next |
+| 2.11 | Lite validated on an RTX 4080 SUPER (x86_64): eager mode (compilation ran out of memory at 16 GB), no reasoning parser in lite (streaming returned empty text), subject entered in a separate "New subject" field instead of Enter, required-field markers and hint under Create, empty-material safeguard, Gemma revisions pinned, manual installation guide and troubleshooting | done (v0.2.11) |
+| 3 | Option 3 FP8 path validated from scratch; manual routes M2 and M3 validated; prompt tuning for non-language subjects | next |
 | 4 | Documentation, screenshots, demo video, release v1.0.0 on GitHub, Zenodo DOI | |
 | 5 | SoftwareX manuscript (code metadata table, illustrative example, impact from the CALICO study) | |

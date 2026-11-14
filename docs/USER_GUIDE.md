@@ -27,9 +27,9 @@ its subject (lecture notes, slides, syllabus). Supported formats: PDF, Word (.do
 Markdown and plain text.
 
 1. Open **Library**.
-2. In **Subject**, type the name of the subject, for example `Software Systems Design`,
-   **and press Enter**. A new name is only saved when you press Enter (or pick it from the
-   list). If the field looks filled in but you did not press Enter, the subject is still empty.
+2. Choose the subject in **Subject**. For a **new** subject, type its name in **New subject**,
+   for example `Software Systems Design`; there is nothing else to confirm. If both fields are
+   filled, **New subject** is used. After the upload the subject appears in the list.
 3. Click **Add documents** and choose one or more files.
 4. The message under the subject confirms each file and the number of parts it was split
    into, for example `Added Unit-3.pdf (37 parts).` The table lists the subject's documents.
@@ -45,7 +45,7 @@ From then on the subject appears in the **Subject** lists of Create, Library and
 ## 3. Create a material (Create)
 
 1. Open **Create** and fill in the form:
-   - **Subject**: pick the subject (or type a new one and press Enter).
+   - **Subject**: pick the subject, or type a new one in **New subject** (it takes priority).
    - **Course level**: from 1st-year undergraduate to Doctoral.
    - **Material**: problem set, exam questions, case study, lab guide, rubric, reading guide or
      lecture outline.
@@ -110,7 +110,7 @@ phone numbers and links are removed from ratings before they are stored.
 
 | What you see | What to do |
 |---|---|
-| "Type a subject name and press Enter…" when adding documents | Type the subject in **Subject** and press **Enter** before clicking **Add documents** |
+| "Choose a subject, or type a new one…" when adding documents or creating | Pick a subject in **Subject**, or type its name in **New subject**, then try again |
 | A file is reported as "Not added" | Check the format (PDF, .docx, .md, .txt); scanned PDFs need OCR |
 | "Write the topic of the material." | Fill in **Topic** before clicking **Create** |
 | "Something went wrong: …" while creating | A model server failed or did not answer; the message says why. Try again, or ask the administrator to check the server logs |

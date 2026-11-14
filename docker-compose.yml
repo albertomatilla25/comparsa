@@ -16,14 +16,14 @@
 
 x-app: &app
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.10
+  image: comparsa:0.2.11
   volumes: ["comparsa-data:/data"]
   ports: ["127.0.0.1:${COMPARSA_PORT:-7860}:7860"]
   restart: unless-stopped
 
 x-downloader: &downloader
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.10
+  image: comparsa:0.2.11
   user: "0:0"                          # writes to the bind-mounted ./models
   volumes: ["./models:/models"]
   environment: &dl-env
@@ -69,7 +69,7 @@ services:
     depends_on: {models-lite: {condition: service_completed_successfully}}
     command: >
       --model google/gemma-4-E4B-it --revision 4ecc2ba63bcac23ba4a767fc87025b1450f84c9c --served-model-name comparsa-lite --quantization fp8
-      --language-model-only --max-model-len ${LITE_CTX:-16384} --max-num-seqs 4 --reasoning-parser gemma4
+      --enforce-eager --language-model-only --max-model-len ${LITE_CTX:-16384} --max-num-seqs 4
       --gpu-memory-utilization ${LITE_GPU_UTIL:-0.80}
       --host 0.0.0.0 --port 8001
     healthcheck:
@@ -188,4 +188,3 @@ services:
 volumes:
   comparsa-data:
   vllm-cache:
-  

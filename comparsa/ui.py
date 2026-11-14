@@ -71,6 +71,9 @@ footer, .built-with, .show-api {{ display: none !important; }}
 [role="tab"] {{ font-size: 14px !important; color: {MUTED} !important; }}
 [role="tab"][aria-selected="true"] {{ color: {INK} !important; }}
 .quiet {{ color: {MUTED}; font-size: 13px; }}
+.req [data-testid="block-info"]::after {{ content: " *"; color: #c62828; font-weight: 700; }}
+.need {{ color: #c62828; font-size: 14px; font-weight: 600; }}
+.need:empty {{ display: none; }}
 .doclist, .doclist * {{ font-family: inherit !important; font-size: 13px !important; }}
 .doclist th, .doclist th * {{ color: {MUTED} !important; font-weight: 500 !important; }}
 .actions {{ align-items: flex-end !important; }}
@@ -200,14 +203,28 @@ def sign_out():
 
 
 # ------------------------------------------------------------------ handlers: create
-async def create(teacher, subject, course, mtype, bloom, topic, language, duration, constraints, notes):
+def check_form(teacher, subject, new_subject, topic):
+    """Red hint under the Create button listing what is still missing (empty when complete)."""
+    if not teacher:
+        return "Sign in first."
+    missing = []
+    if not ((new_subject or "").strip() or (subject or "").strip()):
+        missing.append("<b>Subject</b> (pick one, or type a new one in <b>New subject</b>)")
+    if not (topic or "").strip():
+        missing.append("<b>Topic</b>")
+    return ("&#9888; Before creating, fill in: " + " &middot; ".join(missing) + ".") if missing else ""
+
+
+async def create(teacher, subject, course, mtype, bloom, topic, language, duration, constraints, notes,
+                 new_subject=""):
+    subject = (new_subject or "").strip() or (subject or "").strip()
     missing = ("Sign in first." if not teacher else
-               "Type a subject name and press Enter (or pick one)." if not (subject or "").strip() else
+               "Choose a subject, or type a new one in 'New subject'." if not subject else
                "Write the topic of the material." if not (topic or "").strip() else "")
     if missing:
         yield (_status(missing, done=True),) + (gr.update(),) * 6
         return
-    form = {"subject": subject.strip(), "course_level": course, "material_type": mtype,
+    form = {"subject": subject, "course_level": course, "material_type": mtype,
             "bloom_level": bloom or None, "topic": topic, "language": language or "English",
             "duration_minutes": int(duration or 60), "constraints": constraints, "teacher_notes": notes}
     async for status, sheet, notes_md, m in _stream(
@@ -265,19 +282,20 @@ def _docs_table(teacher: str, subject: str):
     return table, gr.update(choices=choices, value=None)
 
 
-async def add_documents(teacher, subject, files):
-    keep = (gr.update(),) * 5
+async def add_documents(teacher, subject, files, new_subject=""):
+    keep = (gr.update(),) * 6
     if not teacher:
         return ("Sign in first.",) + keep
-    if not (subject or "").strip():
-        return ("Type a subject name and press Enter (or pick one), then add the documents.",) + keep
+    subject = (new_subject or "").strip() or (subject or "").strip()
+    if not subject:
+        return ("Choose a subject, or type a new one in 'New subject', then add the documents.",) + keep
     if not files:
         return ("Add at least one file.",) + keep
     added, failed = [], []
     for f in files:
         path = Path(f if isinstance(f, str) else f.name)
         try:
-            n = await rag.ingest(teacher, subject.strip(), path, filename=path.name)
+            n = await rag.ingest(teacher, subject, path, filename=path.name)
             added.append(f"{path.name} ({n} parts)")
         except ValueError as err:  # unsupported type or no extractable text
             hint = " If it is a scanned PDF, export it with a text layer (OCR)." if "No extractable" in str(err) else ""
@@ -288,8 +306,8 @@ async def add_documents(teacher, subject, files):
         (" Not added - " + "; ".join(failed)) if failed else "")
     subjects = _subjects(teacher)
     table, picker = _docs_table(teacher, subject)
-    pick = gr.update(choices=subjects, value=subject.strip())
-    return msg.strip(), table, picker, pick, pick, pick
+    pick = gr.update(choices=subjects, value=subject)
+    return msg.strip(), table, picker, pick, pick, pick, gr.update(value="")
 
 
 def remove_document(teacher, subject, doc_id):
@@ -393,15 +411,17 @@ def build() -> gr.Blocks:
                     with gr.Row(equal_height=False):
                         with gr.Column(scale=4, min_width=300), gr.Group():
                             subject = gr.Dropdown(label="Subject", choices=_subjects(auto),
-                                                  value=(_subjects(auto) or [None])[0], allow_custom_value=True,
-                                                  info="Pick one, or type a new name and press Enter")
+                                                  value=(_subjects(auto) or [None])[0], elem_classes="req",
+                                                  info="Required: pick one of your subjects, or type a new one below")
+                            new_subject = gr.Textbox(label="New subject",
+                                                     info="Only if it is not in the list: type its name (it takes priority)")
                             course = gr.Dropdown(label="Course level", choices=cfg.course_levels,
                                                  value=cfg.course_levels[1])
                             mtype = gr.Dropdown(label="Material", choices=MATERIAL_TYPES, value="problem_set")
                             bloom = gr.Dropdown(label="Cognitive level (Bloom)", choices=BLOOM, value="",
                                                 info="Optional")
                             topic = gr.Textbox(label="Topic", placeholder="e.g. Database normalization",
-                                               info="Required")
+                                               info="Required", elem_classes="req")
                             with gr.Row():
                                 language = gr.Textbox(label="Language", value="English", min_width=120)
                                 duration = gr.Number(label="Minutes", value=60, precision=0, minimum=5,
@@ -410,6 +430,7 @@ def build() -> gr.Blocks:
                                                      placeholder="Anything it must or must not include")
                             notes = gr.Textbox(label="Notes for the team", lines=3)
                             go = gr.Button("Create", variant="primary")
+                            need = gr.HTML(elem_classes="need")
                         with gr.Column(scale=7, min_width=420):
                             status = gr.HTML(elem_classes="status")
                             sheet = gr.Markdown(PLACEHOLDER, elem_classes="sheet", container=True)
@@ -436,9 +457,10 @@ def build() -> gr.Blocks:
                                 "PDF, Word, Markdown and plain text.", elem_classes="quiet")
                     with gr.Row(elem_classes="actions"):
                         lib_subject = gr.Dropdown(label="Subject", choices=_subjects(auto),
-                                                  value=(_subjects(auto) or [None])[0],
-                                                  allow_custom_value=True, scale=3,
-                                                  info="Pick one, or type a new name and press Enter")
+                                                  value=(_subjects(auto) or [None])[0], scale=3,
+                                                  info="Pick one of your subjects")
+                        lib_new = gr.Textbox(label="New subject", scale=3,
+                                             info="Only if it is not in the list: type its name (it takes priority)")
                         lib_upload = gr.UploadButton("Add documents", file_count="multiple",
                                                      file_types=sorted(rag.SUPPORTED), variant="primary",
                                                      scale=1)
@@ -498,7 +520,9 @@ def build() -> gr.Blocks:
                           show_progress_on=[teacher_in])
         out_btn.click(sign_out, None, [teacher, signin, main, who])
 
-        go.click(create, [teacher, subject, course, mtype, bloom, topic, language, duration, constraints, notes],
+        go.click(check_form, [teacher, subject, new_subject, topic], need, show_progress="hidden")
+        go.click(create, [teacher, subject, course, mtype, bloom, topic, language, duration, constraints, notes,
+                          new_subject],
                  [status, sheet, review, current, editor, cocreate, rating], show_progress_on=[status])
         revise_btn.click(revise, [current, editor, request], [status, sheet, review, current, editor, request],
                          show_progress_on=[status])
@@ -508,8 +532,8 @@ def build() -> gr.Blocks:
                    [rating, status, liked, improvement, comment], show_progress_on=[status])
 
         lib_subject.change(_docs_table, [teacher, lib_subject], [lib_table, lib_pick])
-        lib_upload.upload(add_documents, [teacher, lib_subject, lib_upload],
-                          [lib_msg, lib_table, lib_pick, subject, lib_subject, mem_subject],
+        lib_upload.upload(add_documents, [teacher, lib_subject, lib_upload, lib_new],
+                          [lib_msg, lib_table, lib_pick, subject, lib_subject, mem_subject, lib_new],
                           show_progress_on=[lib_msg])
         lib_del.click(remove_document, [teacher, lib_subject, lib_pick], [lib_msg, lib_table, lib_pick],
                       show_progress_on=[lib_msg])

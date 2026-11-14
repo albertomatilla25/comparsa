@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo/logo.jpg" alt="Logo de Comparsa" width="700"/>
+  <img src="logo/logo.jpg" alt="COMPARSA logo" width="700"/>
 </p>
 
 # COMPARSA
@@ -87,7 +87,7 @@ explored without any model. Stop with `Ctrl+C`.
    docker compose --profile full up --build      # option 3
    ```
 
-The first run downloads the weights to `./models` <!-- TODO phase 3: download size -->, then
+The first run downloads the weights to `./models` (about 16 GB for option 2), then
 waits until every model server reports healthy before starting the interface; later runs start
 from the local copy. At inference time the model servers run offline: no text leaves the machine.
 

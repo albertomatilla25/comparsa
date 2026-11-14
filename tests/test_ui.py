@@ -48,7 +48,7 @@ def test_erase_from_settings():
 def test_upload_without_subject_gives_message_not_error():
     store.ensure_teacher("t1")
     msg, *rest = asyncio.run(ui.add_documents("t1", "", ["README.md"]))
-    assert "press Enter" in msg
+    assert "New subject" in msg
 
 
 def test_upload_reports_unreadable_file(tmp_path):
@@ -87,3 +87,20 @@ def test_pipeline_error_is_reported_not_hung(monkeypatch):
     with pytest.raises(gr.Error) as exc:
         asyncio.run(asyncio.wait_for(run(), timeout=10))
     assert "unreachable" in str(exc.value)
+
+
+def test_new_subject_field_needs_no_enter(tmp_path):
+    store.ensure_teacher("t2")
+    doc = tmp_path / "notes.md"
+    doc.write_text("Normal forms reduce redundancy. " * 20)
+    out = asyncio.run(ui.add_documents("t2", None, [str(doc)], "Database Systems"))
+    assert "Added notes.md" in out[0]
+    assert "Database Systems" in ui._subjects("t2")
+
+
+def test_form_hint_lists_what_is_missing():
+    assert "Sign in" in ui.check_form("", "A", "", "t")
+    both = ui.check_form("t1", None, "", "")
+    assert "Subject" in both and "Topic" in both
+    assert "Topic" in ui.check_form("t1", "Databases", "", " ") and "Subject" not in ui.check_form("t1", "Databases", "", " ")
+    assert ui.check_form("t1", None, "New one", "normalization") == ""

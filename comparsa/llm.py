@@ -124,6 +124,7 @@ async def _stream(client, kwargs: dict, t0: float, on_token) -> tuple[str, dict]
     )
     ttft: Optional[float] = None
     parts: list[str] = []
+    reasoning: list[str] = []
     usage = {"prompt_tokens": 0, "completion_tokens": 0}
     async for chunk in s:
         if getattr(chunk, "usage", None):
@@ -133,15 +134,28 @@ async def _stream(client, kwargs: dict, t0: float, on_token) -> tuple[str, dict]
             }
         if not chunk.choices:
             continue
-        piece = getattr(chunk.choices[0].delta, "content", None)
+        delta = chunk.choices[0].delta
+        piece = getattr(delta, "content", None)
         if piece:
             if ttft is None:
                 ttft = time.perf_counter() - t0
             parts.append(piece)
             if on_token:
                 on_token(piece)
+        else:
+            # some servers/parsers put the whole answer in a "reasoning" field when streaming
+            extra = getattr(delta, "reasoning_content", None) or getattr(delta, "reasoning", None)
+            if extra:
+                reasoning.append(extra)
+    text = "".join(parts)
+    if not text.strip() and reasoning:
+        # an empty sheet is worse than an answer that arrived in the wrong field
+        text = "".join(reasoning).replace("<turn|>", "").strip()
+        usage["fallback"] = "reasoning"
+        if on_token:
+            on_token(text)
     usage.update({"latency_s": time.perf_counter() - t0, "ttft_s": ttft})
-    return "".join(parts), usage
+    return text, usage
 
 
 async def embed(texts: list[str]) -> list[list[float]]:
