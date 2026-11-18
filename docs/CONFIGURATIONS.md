@@ -78,7 +78,7 @@ interface run for real. This is the configuration used by the test suite and the
 | Service | Model | Precision | Context | GPU memory share |
 |---|---|---|---|---|
 | `models-full` | downloads the four models below, then exits | | | |
-| `large` (`comparsa-large`, port 8001) | `google/gemma-4-26B-A4B-it` | FP8 | `LARGE_CTX`, default 32,768 | `LARGE_GPU_UTIL`, default 0.40 |
+| `large` (`comparsa-large`, port 8001) | `RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic` | FP8 (pre-quantized) | `LARGE_CTX`, default 32,768 | `LARGE_GPU_UTIL`, default 0.40 |
 | `medium` (`comparsa-medium`, port 8002) | `google/gemma-4-12B-it` | FP8 | `MEDIUM_CTX`, default 32,768 | `MEDIUM_GPU_UTIL`, default 0.25 |
 | `small` (`comparsa-small`, port 8003) | `google/gemma-4-E4B-it` | FP8 | 8,192 | `SMALL_GPU_UTIL`, default 0.15 |
 | `embed` (port 8004) | `intfloat/multilingual-e5-small` | native | 512 | `EMBED_GPU_UTIL`, default 0.03 |
@@ -86,7 +86,13 @@ interface run for real. This is the configuration used by the test suite and the
 
 All text models run with `--language-model-only`, `--reasoning-parser gemma4` (any reasoning
 the model emits is kept out of the material) and up to 8 concurrent sequences. The embedding
-server uses mean pooling, the pooling multilingual-e5 was trained with. The default
+server uses mean pooling, the pooling multilingual-e5 was trained with.
+
+The large model is downloaded **already quantized to FP8** (Red Hat's FP8-Dynamic export of
+`google/gemma-4-26B-A4B-it`, in the compressed-tensors format). Converting the original 16-bit
+checkpoint (48 GiB) to FP8 while loading was measured to fail on the DGX Spark: the engine
+process was stopped during loading and the server restarted in a loop. The 12B and E4B models
+are small enough to be converted at start-up (`--quantization fp8`). The default
 memory shares assume one GPU with about 80 GB or more *(provisional)*; on a single GPU the
 four shares must add up to less than 1.0. Each share must hold the model weights, the
 activation peak and the context cache; a server that stops with "No available memory for the
@@ -96,19 +102,18 @@ cache blocks" needs a larger share. On the DGX Spark, 0.10 was not enough for Ge
 ### Reference variant (evaluation study)
 
 The study reported in the paper used the 26B model in NVFP4, which needs an NVIDIA Blackwell
-GPU (DGX Spark, B-series). To reproduce that configuration, add to `.env`:
+GPU (DGX Spark, B-series). The repository includes that configuration ready to use, so
+nothing has to be pasted by hand:
 
 ```bash
-LARGE_MODEL=nvidia/Gemma-4-26B-A4B-NVFP4
-LARGE_REVISION=main
-LARGE_QUANT=modelopt
-LARGE_GPU_UTIL=0.30
-MEDIUM_GPU_UTIL=0.22
-SMALL_GPU_UTIL=0.14
-EMBED_GPU_UTIL=0.03
-VLLM_IMAGE=vllm/vllm-openai@sha256:e4f88a835143cd22aee2397a26ec6bb80b3a4a6fe0c882bcbc63822904766089
+cp .env.reference .env        # then fill in HF_TOKEN
+docker compose --profile full up -d
 ```
 
+`.env.reference` sets `LARGE_MODEL=nvidia/Gemma-4-26B-A4B-NVFP4`, `LARGE_REVISION=main`,
+`LARGE_QUANT=modelopt`, the memory shares 0.30 / 0.22 / 0.14 / 0.03 and the vLLM image digest
+of the study. To check what will run before starting:
+`docker compose --profile full config | grep -- "--model "`.
 The downloader then fetches the NVFP4 model instead of the FP8 one. Everything else is
 identical to the default option 3.
 
@@ -190,7 +195,7 @@ COMPARSA_PROFILE=lite python -m comparsa ui
 this order, because each one sizes its cache from the memory left by the previous ones.
 
 ```bash
-vllm serve google/gemma-4-26B-A4B-it --revision 4d7ae4984b7db7de8f8457170b3f1a419ee76d52 --served-model-name comparsa-large --quantization fp8 \
+vllm serve RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic --served-model-name comparsa-large --quantization compressed-tensors \
   --language-model-only --max-model-len 32768 --reasoning-parser gemma4 --max-num-seqs 8 \
   --gpu-memory-utilization 0.40 --host 127.0.0.1 --port 8001
 
@@ -213,7 +218,7 @@ COMPARSA_PROFILE=full python -m comparsa ui
 
 The default endpoints of `config/comparsa.yaml` are exactly these ports, so no further variable
 is needed. For the NVFP4 reference variant, replace the first command's model by
-`nvidia/Gemma-4-26B-A4B-NVFP4` and `--quantization fp8` by `--quantization modelopt`
+`nvidia/Gemma-4-26B-A4B-NVFP4` and `--quantization compressed-tensors` by `--quantization modelopt`
 (NVIDIA Blackwell only). If a server stops with a negative cache size, lower the
 `--gpu-memory-utilization` of the servers that were started before it or raise its own.
 Check any server with `curl http://127.0.0.1:8001/health`.
@@ -251,6 +256,8 @@ re-embedded automatically the next time it is used.
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
+| `large` restarts in a loop with `Engine core initialization failed ... Failed core proc(s): {}` right after `Starting to load model` | The process was stopped for lack of memory while loading (on unified memory, e.g. DGX Spark, 16-bit weights converted at start-up do not fit) | Use the defaults of this version (pre-quantized FP8) or `.env.reference`; check with `docker compose --profile full config \| grep -- "--model "`. `dmesg -T \| grep -i "killed process"` confirms it |
+| The reference variant does not start; the log still shows `google/gemma-4-26B-A4B-it` | The variant lines were not read from `.env` (e.g. pasted with leading spaces) | `cp .env.reference .env`, fill in `HF_TOKEN`, start again |
 | `models-*` stops with "access denied" | Gemma licence not accepted, or `HF_TOKEN` missing or from another account | Accept the licence at huggingface.co on the page of each model, create a read token, put it in `.env`, run `docker compose --profile <p> up` again |
 | `models-*` stops with "could not be reached" | No access to huggingface.co (proxy, firewall) | Download on another machine (`python -m comparsa download`) and copy the contents of `~/.cache/huggingface` into `./models` |
 | `could not select device driver "nvidia"` | NVIDIA Container Toolkit missing | Install it and test `docker run --rm --gpus all ubuntu nvidia-smi -L`; if that fails use manual installation M2 or M3 |
@@ -273,9 +280,9 @@ re-embedded automatically the next time it is used.
 | `LITE_GPU_UTIL` | 2 | 0.80 | GPU memory share of the lite model |
 | `LITE_CTX` | 2 | 16384 | context length of the lite model |
 | `LARGE_CTX`, `MEDIUM_CTX` | 3 | 32768 | context length of the large and medium models |
-| `LARGE_MODEL` | 3 | `google/gemma-4-26B-A4B-it` | repository of the large model |
-| `LARGE_REVISION` | 3 | pinned commit of the default model | set to `main` whenever `LARGE_MODEL` is changed |
-| `LARGE_QUANT` | 3 | `fp8` | quantization of the large model (`modelopt` for NVFP4) |
+| `LARGE_MODEL` | 3 | `RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic` | repository of the large model |
+| `LARGE_REVISION` | 3 | `main` | revision of the large model |
+| `LARGE_QUANT` | 3 | `compressed-tensors` | quantization format of the large model (`modelopt` for NVFP4) |
 | `LARGE_GPU_UTIL`, `MEDIUM_GPU_UTIL`, `SMALL_GPU_UTIL`, `EMBED_GPU_UTIL` | 3 | 0.40, 0.25, 0.15, 0.03 | GPU memory share per server |
 | `COMPARSA_PROFILE` | without Docker | `mock` | `mock`, `lite` or `full` |
 | `COMPARSA_<ROLE>_URL`, `COMPARSA_<ROLE>_MODEL` | without Docker | see `config/comparsa.yaml` | endpoint per role (`LARGE`, `MEDIUM`, `SMALL`, `EMBED`) |
@@ -302,7 +309,7 @@ variant: cold start in 10 min 56 s, about 95 GiB in use, no restarts.
 
 ## Open items (phase 3)
 
-- Download and measure the FP8 path of option 3 (`google/gemma-4-26B-A4B-it`) from scratch.
+- Validate the default FP8 path of option 3 (pre-quantized 26B) and pin its revision.
 - Validate the manual routes M2 and M3 on a machine without Docker.
 - Confirm which model served the ethics agent in the evaluation study, and align the reference
   variant if it differs.

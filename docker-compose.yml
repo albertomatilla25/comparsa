@@ -5,8 +5,7 @@
 #   3) docker compose --profile full up --build   # NVIDIA GPU(s) with ~80 GB, three models + embeddings
 #
 # Profile 3 reference variant (configuration of the evaluation study, NVIDIA Blackwell only):
-#   set LARGE_MODEL=nvidia/Gemma-4-26B-A4B-NVFP4 and LARGE_QUANT=modelopt in .env
-#   (see .env.example and docs/CONFIGURATIONS.md).
+#   cp .env.reference .env   (then add HF_TOKEN; see docs/CONFIGURATIONS.md).
 #
 # Then open http://localhost:7860.
 # Profiles 2 and 3 download the model weights to ./models on the first run (gated models need
@@ -16,14 +15,14 @@
 
 x-app: &app
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.11
+  image: comparsa:0.2.12
   volumes: ["comparsa-data:/data"]
   ports: ["127.0.0.1:${COMPARSA_PORT:-7860}:7860"]
   restart: unless-stopped
 
 x-downloader: &downloader
   build: {context: ., dockerfile: docker/Dockerfile}
-  image: comparsa:0.2.11
+  image: comparsa:0.2.12
   user: "0:0"                          # writes to the bind-mounted ./models
   volumes: ["./models:/models"]
   environment: &dl-env
@@ -116,8 +115,8 @@ services:
     profiles: ["full"]
     depends_on: {models-full: {condition: service_completed_successfully}}
     command: >
-      --model ${LARGE_MODEL:-google/gemma-4-26B-A4B-it} --revision ${LARGE_REVISION:-4d7ae4984b7db7de8f8457170b3f1a419ee76d52} --served-model-name comparsa-large
-      --quantization ${LARGE_QUANT:-fp8} --language-model-only --max-model-len ${LARGE_CTX:-32768} --reasoning-parser gemma4
+      --model ${LARGE_MODEL:-RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic} --revision ${LARGE_REVISION:-main} --served-model-name comparsa-large
+      --quantization ${LARGE_QUANT:-compressed-tensors} --language-model-only --max-model-len ${LARGE_CTX:-32768} --reasoning-parser gemma4
       --max-num-seqs 8 --gpu-memory-utilization ${LARGE_GPU_UTIL:-0.40}
       --host 0.0.0.0 --port 8001
     healthcheck:

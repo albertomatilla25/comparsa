@@ -53,7 +53,7 @@ Blackwell): [docs/CONFIGURATIONS.md](docs/CONFIGURATIONS.md).
 |---|---|---|---|
 | 1. `mock` | trying the interface and workflow, reviewing the software | any computer, no GPU | none (simulated agents) |
 | 2. `lite` | running COMPARSA for real on a workstation | one NVIDIA GPU with 16 GB | Gemma 4 E4B (FP8) + multilingual-e5-small |
-| 3. `full` | the complete three-model architecture | NVIDIA GPU(s) with about 80 GB | Gemma 4 26B-A4B, 12B, E4B (FP8) + multilingual-e5-small |
+| 3. `full` | the complete three-model architecture | NVIDIA GPU(s) with about 80 GB | Gemma 4 26B-A4B, 12B, E4B (FP8) + multilingual-e5-small; reference variant of the study: `cp .env.reference .env` |
 
 ```bash
 git clone https://github.com/albertomatilla25/comparsa.git && cd comparsa
@@ -74,12 +74,13 @@ explored without any model. Stop with `Ctrl+C`.
    (Linux, or Windows with WSL 2).
 2. Gemma models are gated. Sign in to huggingface.co and accept the licence on each model page:
    - option 2: [google/gemma-4-E4B-it](https://huggingface.co/google/gemma-4-E4B-it)
-   - option 3: the one above, [google/gemma-4-12B-it](https://huggingface.co/google/gemma-4-12B-it)
-     and [google/gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)
-     (reference variant: [nvidia/Gemma-4-26B-A4B-NVFP4](https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4))
+   - option 3: the one above and [google/gemma-4-12B-it](https://huggingface.co/google/gemma-4-12B-it)
+     (the large model, [RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic](https://huggingface.co/RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic),
+     is not gated; reference variant: [nvidia/Gemma-4-26B-A4B-NVFP4](https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4))
 3. Create a read token at <https://huggingface.co/settings/tokens> and put it in `.env`:
    ```bash
    cp .env.example .env      # then edit HF_TOKEN=...
+   # option 3 as in the evaluation study (NVIDIA Blackwell): cp .env.reference .env
    ```
 4. Start:
    ```bash

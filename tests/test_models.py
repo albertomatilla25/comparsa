@@ -11,7 +11,7 @@ def test_mock_needs_no_models():
 def test_profiles_list_models():
     full = [m.repo for m in models.required("full")]
     lite = [m.repo for m in models.required("lite")]
-    assert "google/gemma-4-26B-A4B-it" in full and len(full) == 4
+    assert "RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic" in full and len(full) == 4
     assert lite == ["google/gemma-4-E4B-it", "intfloat/multilingual-e5-small"]
 
 
@@ -46,4 +46,13 @@ def test_reference_variant_override(monkeypatch):
     monkeypatch.setenv("LARGE_MODEL", "nvidia/Gemma-4-26B-A4B-NVFP4")
     assert models.required("full")[0].repo == "nvidia/Gemma-4-26B-A4B-NVFP4"
     monkeypatch.setenv("LARGE_MODEL", "")          # empty value in .env means "default"
-    assert models.required("full")[0].repo == "google/gemma-4-26B-A4B-it"
+    assert models.required("full")[0].repo == "RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic"
+
+
+def test_reference_env_file_is_complete():
+    from pathlib import Path
+    lines = dict(l.split("=", 1) for l in Path(".env.reference").read_text().splitlines()
+                 if l and not l.startswith("#"))
+    assert lines["LARGE_MODEL"] == "nvidia/Gemma-4-26B-A4B-NVFP4"
+    assert lines["LARGE_REVISION"] == "main" and lines["LARGE_QUANT"] == "modelopt"
+    assert "HF_TOKEN" in lines
