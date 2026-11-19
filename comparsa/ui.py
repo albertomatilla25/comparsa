@@ -78,7 +78,9 @@ footer, .built-with, .show-api {{ display: none !important; }}
 .doclist, .doclist * {{ font-family: inherit !important; font-size: 13px !important; }}
 .doclist th, .doclist th * {{ color: {MUTED} !important; font-weight: 500 !important; }}
 table.doclist {{ width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; }}
-table.doclist th, table.doclist td {{ text-align: left; padding: 10px 12px; border-bottom: 1px solid #eee; }}
+table.doclist, table.doclist tr, table.doclist th, table.doclist td {{ border: none !important; }}
+table.doclist th, table.doclist td {{ text-align: left; padding: 10px 12px; border-bottom: 1px solid #eee !important; }}
+table.doclist tr:last-child td {{ border-bottom: none !important; }}
 .actions {{ align-items: flex-end !important; }}
 .actions > button, .actions > .upload-button, .actions button {{ flex-grow: 0 !important; height: 44px !important; min-width: 180px !important; white-space: nowrap !important; align-self: flex-end !important; margin-bottom: 1px; }}
 .signout {{ max-width: 140px; }}
