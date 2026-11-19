@@ -10,6 +10,7 @@ import json
 import os
 import re
 import tempfile
+import html
 import time
 from pathlib import Path
 
@@ -76,6 +77,8 @@ footer, .built-with, .show-api {{ display: none !important; }}
 .need:empty {{ display: none; }}
 .doclist, .doclist * {{ font-family: inherit !important; font-size: 13px !important; }}
 .doclist th, .doclist th * {{ color: {MUTED} !important; font-weight: 500 !important; }}
+table.doclist {{ width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; }}
+table.doclist th, table.doclist td {{ text-align: left; padding: 10px 12px; border-bottom: 1px solid #eee; }}
 .actions {{ align-items: flex-end !important; }}
 .actions > button, .actions > .upload-button, .actions button {{ flex-grow: 0 !important; height: 44px !important; min-width: 180px !important; white-space: nowrap !important; align-self: flex-end !important; margin-bottom: 1px; }}
 .signout {{ max-width: 140px; }}
@@ -275,11 +278,25 @@ async def send_feedback(m: Material, liked: str, improvement: str, comment: str)
 
 
 # ------------------------------------------------------------------ handlers: library
-def _docs_table(teacher: str, subject: str):
+def _docs_rows(teacher: str, subject: str) -> list[list]:
     rows = store.list_documents(teacher, store.subject_key(subject or "")) if teacher and subject else []
-    table = [[r["filename"], r["chunks"], time.strftime("%d %b %Y", time.localtime(r["added_at"]))] for r in rows]
-    choices = [(r["filename"], r["doc_id"]) for r in rows]
-    return table, gr.update(choices=choices, value=None)
+    return [[r["filename"], r["chunks"], time.strftime("%d %b %Y", time.localtime(r["added_at"])), r["doc_id"]]
+            for r in rows]
+
+
+def _docs_html(rows: list[list]) -> str:
+    # a plain HTML table: always shows every row (the Dataframe component measured its height
+    # wrongly when drawn in a hidden tab and showed only the first rows)
+    if not rows:
+        return '<p class="quiet">No documents in this subject yet.</p>'
+    body = "".join(f"<tr><td>{html.escape(str(f))}</td><td>{n}</td><td>{d}</td></tr>" for f, n, d, _ in rows)
+    return ('<table class="doclist"><thead><tr><th>File</th><th>Parts</th><th>Added</th></tr></thead>'
+            f"<tbody>{body}</tbody></table>")
+
+
+def _docs_table(teacher: str, subject: str):
+    rows = _docs_rows(teacher, subject)
+    return _docs_html(rows), gr.update(choices=[(r[0], r[3]) for r in rows], value=None)
 
 
 async def add_documents(teacher, subject, files, new_subject=""):
@@ -468,9 +485,7 @@ def build() -> gr.Blocks:
                                                      file_types=sorted(rag.SUPPORTED), variant="primary",
                                                      scale=1)
                     lib_msg = gr.Markdown(elem_classes="quiet")
-                    lib_table = gr.Dataframe(value=_docs_table(auto, (_subjects(auto) or [""])[0])[0],
-                                             headers=["File", "Parts", "Added"], interactive=False,
-                                             wrap=True, elem_classes="doclist")
+                    lib_table = gr.HTML(_docs_table(auto, (_subjects(auto) or [""])[0])[0])
                     with gr.Row(elem_classes="actions"):
                         lib_pick = gr.Dropdown(label="Remove a document", scale=3, choices=[
                             (r["filename"], r["doc_id"]) for r in store.list_documents(

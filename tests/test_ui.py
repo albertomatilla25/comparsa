@@ -114,4 +114,4 @@ def test_duplicate_text_is_reported_not_silently_replaced(tmp_path):
     out = asyncio.run(ui.add_documents("t3", None, [str(a), str(b), str(c)], "Dup"))
     assert "Added Unit-3.md" in out[0] and "Unit-5.md" in out[0]
     assert "Unit-4.md (same text as Unit-3.md)" in out[0]
-    assert sorted(r[0] for r in out[1]) == ["Unit-3.md", "Unit-5.md"]
+    assert "Unit-3.md" in out[1] and "Unit-5.md" in out[1] and out[1].count("<tr>") == 3   # header + 2
