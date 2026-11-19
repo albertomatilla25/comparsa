@@ -122,8 +122,19 @@ def _normalize(vectors: list[list[float]]) -> np.ndarray:
 
 
 # ------------------------------------------------------------------ public API
+class DuplicateDocument(ValueError):
+    """The subject already holds a document with exactly the same text."""
+
+    def __init__(self, filename: str, existing: str):
+        super().__init__(f"same text as '{existing}', already in this subject")
+        self.filename, self.existing = filename, existing
+
+
 async def ingest(teacher_id: str, subject: str, path: str | Path, filename: str | None = None) -> int:
-    """Add (or replace) one document in a subject collection. Returns the number of chunks."""
+    """Add one document to a subject collection. Returns the number of chunks.
+
+    Documents are identified by their text: a file whose text is already in the subject is not
+    added again (``DuplicateDocument``), even under another name."""
     path = Path(path)
     filename = filename or path.name
     text = extract_text(path)
@@ -137,6 +148,9 @@ async def ingest(teacher_id: str, subject: str, path: str | Path, filename: str 
 
     d = collection_dir(teacher_id, subject)
     records, vectors = await _load(d)
+    same = next((r["filename"] for r in records if r["doc_id"] == doc_id), None)
+    if same is not None:
+        raise DuplicateDocument(filename, same)
     keep = [i for i, r in enumerate(records) if r["doc_id"] != doc_id]
     records = [records[i] for i in keep]
     vectors = vectors[keep] if len(keep) else np.zeros((0, 0), dtype=np.float32)

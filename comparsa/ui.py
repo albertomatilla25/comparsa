@@ -291,18 +291,21 @@ async def add_documents(teacher, subject, files, new_subject=""):
         return ("Choose a subject, or type a new one in 'New subject', then add the documents.",) + keep
     if not files:
         return ("Add at least one file.",) + keep
-    added, failed = [], []
+    added, failed, skipped = [], [], []
     for f in files:
         path = Path(f if isinstance(f, str) else f.name)
         try:
             n = await rag.ingest(teacher, subject, path, filename=path.name)
             added.append(f"{path.name} ({n} parts)")
+        except rag.DuplicateDocument as dup:
+            skipped.append(f"{path.name} (same text as {dup.existing})")
         except ValueError as err:  # unsupported type or no extractable text
             hint = " If it is a scanned PDF, export it with a text layer (OCR)." if "No extractable" in str(err) else ""
             failed.append(f"{path.name}: {err}{hint}")
         except Exception as err:  # noqa: BLE001 - e.g. embeddings server unreachable
             failed.append(f"{path.name}: {type(err).__name__}: {err}")
     msg = (f"Added {', '.join(added)}." if added else "") + (
+        (" Already in this subject, not added again: " + "; ".join(skipped) + ".") if skipped else "") + (
         (" Not added - " + "; ".join(failed)) if failed else "")
     subjects = _subjects(teacher)
     table, picker = _docs_table(teacher, subject)

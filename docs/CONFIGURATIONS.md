@@ -113,7 +113,7 @@ docker compose --profile full up -d
 `.env.reference` sets `LARGE_MODEL=nvidia/Gemma-4-26B-A4B-NVFP4`, `LARGE_REVISION=main`,
 `LARGE_QUANT=modelopt`, the memory shares 0.30 / 0.22 / 0.14 / 0.03 and the vLLM image digest
 of the study. To check what will run before starting:
-`docker compose --profile full config | grep -- "--model "`.
+`docker compose --profile full config | grep -iE "gemma-4-26b"`.
 The downloader then fetches the NVFP4 model instead of the FP8 one. Everything else is
 identical to the default option 3.
 
@@ -256,7 +256,7 @@ re-embedded automatically the next time it is used.
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| `large` restarts in a loop with `Engine core initialization failed ... Failed core proc(s): {}` right after `Starting to load model` | The process was stopped for lack of memory while loading (on unified memory, e.g. DGX Spark, 16-bit weights converted at start-up do not fit) | Use the defaults of this version (pre-quantized FP8) or `.env.reference`; check with `docker compose --profile full config \| grep -- "--model "`. `dmesg -T \| grep -i "killed process"` confirms it |
+| `large` restarts in a loop with `Engine core initialization failed ... Failed core proc(s): {}` right after `Starting to load model` | The process was stopped for lack of memory while loading (on unified memory, e.g. DGX Spark, 16-bit weights converted at start-up do not fit) | Use the defaults of this version (pre-quantized FP8) or `.env.reference`; check with `docker compose --profile full config \| grep -iE "gemma-4-26b"`. `dmesg -T \| grep -i "killed process"` confirms it |
 | The reference variant does not start; the log still shows `google/gemma-4-26B-A4B-it` | The variant lines were not read from `.env` (e.g. pasted with leading spaces) | `cp .env.reference .env`, fill in `HF_TOKEN`, start again |
 | `models-*` stops with "access denied" | Gemma licence not accepted, or `HF_TOKEN` missing or from another account | Accept the licence at huggingface.co on the page of each model, create a read token, put it in `.env`, run `docker compose --profile <p> up` again |
 | `models-*` stops with "could not be reached" | No access to huggingface.co (proxy, firewall) | Download on another machine (`python -m comparsa download`) and copy the contents of `~/.cache/huggingface` into `./models` |

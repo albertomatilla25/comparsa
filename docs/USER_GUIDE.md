@@ -37,6 +37,9 @@ Markdown and plain text.
 From then on the subject appears in the **Subject** lists of Create, Library and Memory.
 
 - **Remove a document:** pick it in **Remove a document** and click **Remove**.
+- **Copies are detected by their text, not their name:** a file whose text is already in the
+  subject is not added again, and the message says which document it duplicates (for example
+  `Already in this subject, not added again: Unit-4.pdf (same text as Unit-3.pdf).`).
 - **Replace a document:** add the new version; a file with exactly the same text is not
   duplicated.
 - **Scanned PDFs** have no text to read. Export them with a text layer (OCR) first.

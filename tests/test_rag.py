@@ -25,7 +25,9 @@ def test_collections_are_isolated_per_teacher_and_subject():
 
 def test_reingesting_same_document_does_not_duplicate():
     a = asyncio.run(rag.ingest("t-1", "SSD", DOC))
-    asyncio.run(rag.ingest("t-1", "SSD", DOC))
+    import pytest
+    with pytest.raises(rag.DuplicateDocument):
+        asyncio.run(rag.ingest("t-1", "SSD", DOC, filename="renamed-copy.md"))
     records, _, _ = rag._load_raw(rag.collection_dir("t-1", "SSD"))
     assert len(records) == a
 

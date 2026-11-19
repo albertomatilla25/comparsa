@@ -104,3 +104,14 @@ def test_form_hint_lists_what_is_missing():
     assert "Subject" in both and "Topic" in both
     assert "Topic" in ui.check_form("t1", "Databases", "", " ") and "Subject" not in ui.check_form("t1", "Databases", "", " ")
     assert ui.check_form("t1", None, "New one", "normalization") == ""
+
+
+def test_duplicate_text_is_reported_not_silently_replaced(tmp_path):
+    store.ensure_teacher("t3")
+    a = tmp_path / "Unit-3.md"; a.write_text("Normal forms reduce redundancy. " * 30)
+    b = tmp_path / "Unit-4.md"; b.write_text("Normal forms reduce redundancy. " * 30)   # same text
+    c = tmp_path / "Unit-5.md"; c.write_text("Design patterns decouple components. " * 30)
+    out = asyncio.run(ui.add_documents("t3", None, [str(a), str(b), str(c)], "Dup"))
+    assert "Added Unit-3.md" in out[0] and "Unit-5.md" in out[0]
+    assert "Unit-4.md (same text as Unit-3.md)" in out[0]
+    assert sorted(r[0] for r in out[1]) == ["Unit-3.md", "Unit-5.md"]
