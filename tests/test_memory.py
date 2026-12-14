@@ -11,8 +11,14 @@ def _fb(teacher, subject="Database Systems", liked=True, text="More worked examp
 
 
 def test_scrub_removes_identifiers():
-    s = memory.scrub("Mail me at ana.perez@uca.es or +34 600 123 456, see https://x.y/z")
-    assert "@" not in s and "600" not in s and "https" not in s
+    s = memory.scrub(
+        "Mail me at lecturer@example.com or +1 202 555 0147, "
+        "see https://example.com/demo"
+    )
+    assert s == (
+        "Mail me at [email removed] or [number removed], "
+        "see [link removed]"
+    )
 
 
 def test_consolidation_after_threshold_and_injection_into_next_material():
