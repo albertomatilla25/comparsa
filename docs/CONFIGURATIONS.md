@@ -311,5 +311,4 @@ variant: cold start in 10 min 56 s, about 95 GiB in use, no restarts.
 
 - Validate the default FP8 path of option 3 (pre-quantized 26B) and pin its revision.
 - Validate the manual routes M2 and M3 on a machine without Docker.
-- Confirm which model served the ethics agent in the evaluation study, and align the reference
-  variant if it differs.
+- Verify the historical model configuration against the experimental logs.
