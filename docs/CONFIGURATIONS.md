@@ -99,11 +99,10 @@ activation peak and the context cache; a server that stops with "No available me
 cache blocks" needs a larger share. On the DGX Spark, 0.10 was not enough for Gemma 4 E4B in FP8
 (negative cache memory at start-up), hence 0.14 in the reference variant.
 
-### Reference variant (evaluation study)
+### Reference variant (NVIDIA Blackwell)
 
-The study reported in the paper used the 26B model in NVFP4, which needs an NVIDIA Blackwell
-GPU (DGX Spark, B-series). The repository includes that configuration ready to use, so
-nothing has to be pasted by hand:
+This deployment variant uses the 26B model in NVFP4 on NVIDIA Blackwell
+hardware. The repository provides a ready-to-use configuration:
 
 ```bash
 cp .env.reference .env        # then fill in HF_TOKEN
@@ -111,8 +110,8 @@ docker compose --profile full up -d
 ```
 
 `.env.reference` sets `LARGE_MODEL=nvidia/Gemma-4-26B-A4B-NVFP4`, `LARGE_REVISION=main`,
-`LARGE_QUANT=modelopt`, the memory shares 0.30 / 0.22 / 0.14 / 0.03 and the vLLM image digest
-of the study. To check what will run before starting:
+`LARGE_QUANT=modelopt`, the memory shares 0.30 / 0.22 / 0.14 / 0.03 and a pinned vLLM image digest.
+To check what will run before starting:
 `docker compose --profile full config | grep -iE "gemma-4-26b"`.
 The downloader then fetches the NVFP4 model instead of the FP8 one. Everything else is
 identical to the default option 3.
