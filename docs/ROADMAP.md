@@ -13,7 +13,7 @@
 | 2.9 | Updated inference configuration: mean pooling for multilingual-e5 (indexes re-embedded automatically) and the Gemma 4 reasoning parser | done (v0.2.9) |
 | 2.10 | Compiled kernels kept in a volume; small-model cache fixed in bytes (first start of a new container failed on the DGX Spark: torch.compile peak) | done (v0.2.10) |
 | 2.11 | Lite validated on an RTX 4080 SUPER (x86_64): eager mode (compilation ran out of memory at 16 GB), no reasoning parser in lite (streaming returned empty text), subject entered in a separate "New subject" field instead of Enter, required-field markers and hint under Create, empty-material safeguard, Gemma revisions pinned, manual installation guide and troubleshooting | done (v0.2.11) |
-| 2.12 | Option 3 default uses the pre-quantized FP8 26B (converting the 16-bit checkpoint at start-up was killed for lack of memory on the DGX Spark); `.env.reference` with the study configuration, so nothing is pasted by hand | done (v0.2.12) |
+| 2.12 | Option 3 default uses the pre-quantized FP8 26B (converting the 16-bit checkpoint at start-up was killed for lack of memory on the DGX Spark); `.env.reference` with the NVFP4 reference configuration, so nothing is pasted by hand | done (v0.2.12) |
 | 2.13 | A file whose text is already in the subject is reported as a copy instead of silently replacing the existing one (same PDF under another name); corrected the configuration check in the docs | done (v0.2.13) |
 | 2.14 | Library table shows every document (the table component showed only the first rows when drawn in a hidden tab) | done (v0.2.14) |
 | 3 | Option 3 FP8 path validated from scratch; manual routes M2 and M3 validated; prompt tuning for non-language subjects | next |
