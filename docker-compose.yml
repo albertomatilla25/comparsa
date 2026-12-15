@@ -4,7 +4,7 @@
 #   2) docker compose --profile lite up --build   # one NVIDIA GPU, one small model
 #   3) docker compose --profile full up --build   # NVIDIA GPU(s) with ~80 GB, three models + embeddings
 #
-# Profile 3 reference variant (configuration of the evaluation study, NVIDIA Blackwell only):
+#   Profile 3 NVFP4 reference variant (NVIDIA Blackwell only):
 #   cp .env.reference .env   (then add HF_TOKEN; see docs/CONFIGURATIONS.md).
 #
 # Then open http://localhost:7860.
