@@ -46,14 +46,14 @@ and erasure of all stored data from the interface or the CLI.
 You need [Docker](https://docs.docker.com/get-docker/) with Compose v2. Choose **one** option;
 all three run the same code and open the same interface at **http://localhost:7860**.
 The seven agents are the same in every option; only the models behind them change. Details,
-memory settings and the reference variant used in the evaluation study (NVFP4, NVIDIA
+memory settings and the NVFP4 reference variant (NVFP4, NVIDIA
 Blackwell): [docs/CONFIGURATIONS.md](docs/CONFIGURATIONS.md).
 
 | Option | For | Hardware | Models |
 |---|---|---|---|
 | 1. `mock` | trying the interface and workflow, reviewing the software | any computer, no GPU | none (simulated agents) |
 | 2. `lite` | running COMPARSA for real on a workstation | one NVIDIA GPU with 16 GB | Gemma 4 E4B (FP8) + multilingual-e5-small |
-| 3. `full` | the complete three-model architecture | NVIDIA GPU(s) with about 80 GB | Gemma 4 26B-A4B, 12B, E4B (FP8) + multilingual-e5-small; reference variant of the study: `cp .env.reference .env` |
+| 3. `full` | the complete three-model architecture | NVIDIA GPU(s) with about 80 GB | Gemma 4 26B-A4B, 12B, E4B (FP8) + multilingual-e5-small; NVFP4 reference variant: `cp .env.reference .env` |
 
 ```bash
 git clone https://github.com/albertomatilla25/comparsa.git && cd comparsa
@@ -80,7 +80,7 @@ explored without any model. Stop with `Ctrl+C`.
 3. Create a read token at <https://huggingface.co/settings/tokens> and put it in `.env`:
    ```bash
    cp .env.example .env      # then edit HF_TOKEN=...
-   # option 3 as in the evaluation study (NVIDIA Blackwell): cp .env.reference .env
+   # option 3 with NVFP4 (NVIDIA Blackwell): cp .env.reference .env
    ```
 4. Start:
    ```bash
