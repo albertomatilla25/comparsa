@@ -18,7 +18,10 @@ subject and add its documents, create a material, review it, accept it and rate 
 3. Click **Continue**.
 
 Use the same identifier next time to find your subjects, documents, materials and memory.
-There is no password: on a shared server, choose an identifier others will not guess.
+COMPARSA uses pseudonymous identifiers without built-in password authentication.
+It is intended for local use or trusted environments. Shared deployments require
+external authentication and access controls. Do not expose the application
+directly to the public Internet.
 
 ## 2. Create a subject and add its documents (Library)
 
@@ -43,7 +46,8 @@ From then on the subject appears in the **Subject** lists of Create, Library and
 - **Replace a document:** add the new version; a file with exactly the same text is not
   duplicated.
 - **Scanned PDFs** have no text to read. Export them with a text layer (OCR) first.
-- Documents belong to one subject and one identifier: another lecturer never sees them.
+- Documents are scoped to a subject and a lecturer identifier.
+  This logical separation does not replace authentication or access control.
 
 ## 3. Create a material (Create)
 
